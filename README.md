@@ -108,3 +108,24 @@ npm test
 5. WhatsApp Cloud API: point the app's WhatsApp webhook at `/api/whatsapp` (field `messages`) with
    `WHATSAPP_VERIFY_TOKEN`; set the phone number id, a permanent system-user token, and register the
    opener and alert templates in WhatsApp Manager.
+
+## Website chat assistant (Phase 3, first part)
+
+An AI chat bubble for tathyahomes.com that answers questions from the Project Book, collects name, mobile,
+buy-or-invest, budget and a site visit, and hands off to a person on request. Free to run.
+
+- **Brain** (`src/lib/chat/brain.ts`): channel-agnostic (`chatReply`), so the WhatsApp Lead Catcher can reuse it.
+  Never gives prices, payment plans, discounts or offers (the price guard replaces any reply with a rupee figure);
+  a price question flags the card for a personal reply. Phone numbers and emails are removed before anything goes to the AI.
+- **Free AI, no billing** (`src/lib/chat/ai.ts`): Groq free tier (`GROQ_API_KEY`; `openai/gpt-oss-120b`, then
+  `openai/gpt-oss-20b`), optional Google Gemini free tier (`GEMINI_API_KEY`). Use keys from accounts with **no card or
+  billing attached**: when the day's free limit runs out the provider returns 429 and the assistant switches to its
+  no-AI question flow, which still captures the lead and offers WhatsApp/call buttons. With no key set it runs in no-AI mode.
+- **CRM** (`src/lib/chat/crm.ts`): nothing is stored until the visitor shares a mobile number; then one website lead
+  (brand Tathya Homes) with the transcript on the timeline, requirement fields filled, a "Needs a personal reply" flag and
+  a push alert when they ask for a person, and their booking link when they want a site visit and slots are open.
+  New chat leads, like all leads, start with automatic WhatsApp off.
+- **API** `POST /api/chat`: public, allowed origins only (`CHAT_ALLOWED_ORIGINS`, default tathyahomes.com, www and
+  tathyahomes.vercel.app), per-IP limits, 40 visitor messages per chat, honeypot, and signed assistant messages
+  (`CHAT_SIGNING_SECRET`, or derived from the Supabase key). `CHAT_ENABLED=0` switches it off.
+- **Widget**: `website-widget/chat.js`, copied to the website as `/chat.js` and loaded with `<script src="/chat.js" defer>`.
