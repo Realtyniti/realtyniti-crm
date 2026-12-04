@@ -97,6 +97,9 @@ export function redact(text: string): string {
   return text.replace(EMAIL_RE, "[email shared]").replace(PHONE_RE, (m) => (normalisePhone(m) || m.replace(/\D/g, "").length >= 10 ? "[phone number shared]" : m));
 }
 
+const NOT_A_NAME =
+  /\b(estate|project|projects|tower|towers|homes?|grand|royal|ace|arte|divino|nirala|bhk|flat|flats|apartment|plot|villa|price|rate|site|visit|person|human|agent|call|talk|brochure|plans?|details|show|tell|send|want|need|looking|interested|noida|greater|sector|west|yes|no|ok|okay|later|thanks|thank|please|what|why|how|where|when)\b/i;
+
 function cleanName(text: string): string | null {
   const t = text
     .replace(/^(hi|hello|hey|namaste)[,!.\s]*/i, "")
@@ -104,8 +107,10 @@ function cleanName(text: string): string | null {
     .replace(/\s+(hai|hoon|hu|here)\s*[.!]*$/i, "")
     .replace(/[^\p{L}\s.'-]/gu, "")
     .trim();
-  if (!t || t.length > 40 || t.split(/\s+/).length > 4) return null;
+  if (!t || t.length > 40 || t.split(/\s+/).length > 4 || text.includes("?")) return null;
   if (/^(yes|no|ok|okay|hi|hello|sure|thanks|thank you)$/i.test(t)) return null;
+  // A project, a place or a request is not a name ("The grand estate", "talk to a person").
+  if (NOT_A_NAME.test(t)) return null;
   return t.replace(/\b\p{L}/gu, (c) => c.toUpperCase());
 }
 
@@ -130,6 +135,8 @@ export function readVisitorMessage(facts: ChatFacts, text: string, asked: Ask): 
     const said = /\b(?:my name is|i am|i'm|this is|mera naam)\s+([\p{L}][\p{L} .'-]{0,38})/iu.exec(withoutPhone);
     if (said) f.name = cleanName(said[1].split(/\s+(?:and|aur|from|looking|,)\b/i)[0]);
     else if (asked === "name") f.name = cleanName(withoutPhone);
+    // Asked for a number but given a short name instead ("Dips"): keep the name, ask for the number again.
+    else if (asked === "phone" && !phone && !/\d/.test(withoutPhone)) f.name = cleanName(withoutPhone);
   }
   if (f.budget_max_inr == null && f.budget_min_inr == null && (asked === "budget" || BUDGET_UNIT_RE.test(withoutPhone))) {
     // "3 BHK" or "1,200 sq ft" is not a budget.
@@ -191,7 +198,9 @@ function showPhone(p: string): string {
 function handoffText(f: ChatFacts): string {
   return f.phone
     ? `Thank you${firstName(f)}! I've asked our team to call you on ${showPhone(f.phone)} shortly. If it's urgent, WhatsApp or call us at ${BUSINESS_PHONE_DISPLAY}.`
-    : `Sure, I'll connect you with our team. Please share your mobile number and they'll call you shortly. You can also WhatsApp or call us right away at ${BUSINESS_PHONE_DISPLAY}.`;
+    : f.name
+      ? `Thanks${firstName(f)}! Please share your mobile number and our team will call you shortly. You can also WhatsApp or call us right away at ${BUSINESS_PHONE_DISPLAY}.`
+      : `Sure, I'll connect you with our team. Please share your mobile number and they'll call you shortly. You can also WhatsApp or call us right away at ${BUSINESS_PHONE_DISPLAY}.`;
 }
 
 const ASK_TEXT: Record<Exclude<Ask, null>, (f: ChatFacts) => string> = {
@@ -293,11 +302,12 @@ export function parseAiJson(content: string): AiJson | null {
 }
 
 /** Fills only unknown facts from what the AI read. The phone number never comes from the AI. */
-function mergeAi(f: ChatFacts, j: AiJson): ChatFacts {
+function mergeAi(f: ChatFacts, j: AiJson, visitorText: string): ChatFacts {
   const out = { ...f };
   if (!out.name) {
+    // Only a name the visitor actually typed in this message.
     const n = str(j.name, 40);
-    if (n) out.name = cleanName(n);
+    if (n && visitorText.toLowerCase().includes(n.toLowerCase())) out.name = cleanName(n);
   }
   if (out.budget_min_inr == null && out.budget_max_inr == null) {
     const b = parseBudget(str(j.budget));
@@ -353,7 +363,7 @@ export async function chatReply(input: {
     const j = res ? parseAiJson(res.content) : null;
     const reply = j ? str(j.reply, 1200) : null;
     if (j && reply) {
-      facts = mergeAi(facts, j);
+      facts = mergeAi(facts, j, last.text);
       const handoffNow = facts.handoff && !handoffBefore;
       let text = reply;
       let asked = typeof j.asked === "string" && ASKS.has(j.asked) ? (j.asked as Ask) : null;
