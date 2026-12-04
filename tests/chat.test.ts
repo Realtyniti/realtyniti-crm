@@ -50,6 +50,18 @@ describe("reading the visitor", () => {
     expect(readVisitorMessage(EMPTY_FACTS, "Hi, my name is Priya and I want a flat", null).name).toBe("Priya");
   });
 
+  it("does not take a project, place or request for a name", () => {
+    expect(readVisitorMessage(EMPTY_FACTS, "The grand estate", "name").name).toBeNull();
+    expect(readVisitorMessage(EMPTY_FACTS, "talk to a person", "name").name).toBeNull();
+    expect(readVisitorMessage(EMPTY_FACTS, "Greater Noida West", "name").name).toBeNull();
+  });
+
+  it("keeps a name given when the number was asked for", () => {
+    const f = readVisitorMessage({ ...EMPTY_FACTS, handoff: true }, "Dips", "phone");
+    expect(f.name).toBe("Dips");
+    expect(f.phone).toBeNull();
+  });
+
   it("spots a request for a person and a money question (English and Hinglish)", () => {
     expect(readVisitorMessage(EMPTY_FACTS, "can I talk to someone?", null).handoff).toBe(true);
     expect(readVisitorMessage(EMPTY_FACTS, "mujhe aapse baat karni hai", null).handoff).toBe(true);
@@ -102,6 +114,12 @@ describe("AI mode", () => {
     const sent = JSON.stringify(seen[0]);
     expect(sent).not.toContain("9876543210");
     expect(sent).toContain("[phone number shared]");
+  });
+
+  it("ignores a name the AI made up from a project the visitor named", async () => {
+    const ai = aiReturning({ reply: "Great choice!", asked: "none", name: "The Grand Estate", wants_human: false });
+    const { reply } = await play(["The grand estate"], ai);
+    expect(reply.facts.name).toBeNull();
   });
 
   it("replaces any AI reply that contains a rupee figure", async () => {
