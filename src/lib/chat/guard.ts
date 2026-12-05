@@ -67,7 +67,15 @@ export function allowRequest(ip: string, now = Date.now()): boolean {
   return short && day;
 }
 
-const DEFAULT_ORIGINS = ["https://tathyahomes.com", "https://www.tathyahomes.com", "https://tathyahomes.vercel.app"];
+const DEFAULT_ORIGINS = [
+  "https://tathyahomes.com",
+  "https://www.tathyahomes.com",
+  "https://tathyahomes.vercel.app",
+  "https://realtyniti.com",
+  "https://www.realtyniti.com",
+  // The demo page served by the CRM itself (/chat-demo.html).
+  "https://realtyniti-crm.vercel.app",
+];
 
 export function allowedOrigin(origin: string | null): string | null {
   if (!origin) return null;

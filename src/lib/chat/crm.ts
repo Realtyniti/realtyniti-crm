@@ -30,6 +30,7 @@ export interface ChatSaveResult {
 
 export const CHAT_BRAND = "Tathya Homes";
 
+
 export function transcript(messages: ChatMessage[]): string {
   return messages.map((m) => `${m.role === "visitor" ? "Visitor" : "Assistant"}: ${m.text}`).join("\n");
 }
@@ -41,7 +42,7 @@ async function hasOpenSlot(store: Store, now: Date): Promise<boolean> {
 
 export async function saveChatTurn(
   store: Store,
-  input: { sid: string; messages: ChatMessage[]; reply: BrainReply },
+  input: { sid: string; messages: ChatMessage[]; reply: BrainReply; brand?: string },
   deps: ChatCrmDeps = {},
 ): Promise<ChatSaveResult> {
   const { sid, messages, reply } = input;
@@ -64,7 +65,7 @@ export async function saveChatTurn(
         source: "website",
         phone: f.phone,
         name: f.name,
-        brand: CHAT_BRAND,
+        brand: input.brand ?? CHAT_BRAND,
         external_id: externalId,
         raw: { channel: "website_chat", sid },
         received_at: now.toISOString(),
