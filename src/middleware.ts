@@ -5,7 +5,7 @@ import { isReadOnly } from "@/lib/read-only";
  * Open without signing in: webhooks and cron carry their own secrets; buyers open booking links;
  * the sign-in, invite and privacy pages; and the files a phone needs to install the app.
  */
-const PUBLIC = /^\/(api\/intake|api\/chat$|api\/whatsapp|api\/cron|book\/|privacy|login|join\/|sw\.js$|manifest\.webmanifest$|offline\.html$|icons\/|apple-touch-icon)/;
+const PUBLIC = /^\/(api\/intake|api\/chat$|chat-demo\.html$|chat-widget\.js$|api\/whatsapp|api\/cron|book\/|privacy|login|join\/|sw\.js$|manifest\.webmanifest$|offline\.html$|icons\/|apple-touch-icon)/;
 
 /** Same name as SESSION_COOKIE in lib/auth/session.ts (that module is server-only, so not imported here). */
 const SESSION_COOKIE = "rn_session";

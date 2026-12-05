@@ -8,11 +8,12 @@ import { chatReply, EMPTY_FACTS, type BrainReply, type ChatFacts, type ChatMessa
 import { saveChatTurn } from "@/lib/chat/crm";
 import { allowedOrigin, allowRequest, LIMITS, signBot, verifyBot } from "@/lib/chat/guard";
 import { buildKnowledge } from "@/lib/chat/knowledge";
+import { brandFor, type ChatBrand } from "@/lib/chat/brands";
 import { notifyNewLead, sendToMembers } from "@/lib/push";
 import { getStore } from "@/lib/store";
 
 /*
- * The website chat assistant (tathyahomes.com). Public, like the other intake routes, but only
+ * The website chat assistant (tathyahomes.com, realtyniti.com). Public, like the other intake routes, but only
  * answers pages on the allowed origins, with per-IP limits and signed assistant messages.
  * Set CHAT_ENABLED=0 to switch it off; the widget then shows call and WhatsApp buttons only.
  */
@@ -44,15 +45,18 @@ const BodySchema = z.object({
     )
     .min(1)
     .max(2 * LIMITS.visitorMessagesPerChat + 2),
+  /** Which website the chat is on (its name, number and facts). */
+  brand: z.enum(["tathya", "realtyniti"]).optional(),
   /** Honeypot: a hidden field people never fill in. */
   website: z.string().optional(),
 });
 
-let knowledgeCache: { text: string; at: number } | null = null;
-async function knowledge(): Promise<string> {
-  if (knowledgeCache && Date.now() - knowledgeCache.at < 10 * 60_000) return knowledgeCache.text;
-  const text = buildKnowledge(await getStore().listProjects());
-  knowledgeCache = { text, at: Date.now() };
+const knowledgeCache = new Map<string, { text: string; at: number }>();
+async function knowledge(brand: ChatBrand): Promise<string> {
+  const hit = knowledgeCache.get(brand.key);
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.text;
+  const text = buildKnowledge(await getStore().listProjects(), brand);
+  knowledgeCache.set(brand.key, { text, at: Date.now() });
   return text;
 }
 
@@ -79,6 +83,7 @@ export async function POST(req: Request) {
   const parsed = BodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "bad request" }, { status: 400, headers });
   const { sid, website } = parsed.data;
+  const brand = brandFor(parsed.data.brand);
   if (website) return NextResponse.json({ error: "bad request" }, { status: 400, headers });
 
   // Keep only assistant messages this server signed; the browser cannot invent them.
@@ -97,7 +102,7 @@ export async function POST(req: Request) {
   let reply: BrainReply;
   if (messages.filter((m) => m.role === "visitor").length > LIMITS.visitorMessagesPerChat) {
     reply = {
-      text: "Thanks for chatting! For anything more, please WhatsApp or call our team at +91 85959 37880.",
+      text: `Thanks for chatting! For anything more, please WhatsApp or call our team at ${brand.phoneDisplay}.`,
       ask: null,
       actions: ["whatsapp", "call"],
       quick: [],
@@ -107,12 +112,12 @@ export async function POST(req: Request) {
     };
   } else {
     const providers = providersFromEnv();
-    reply = await chatReply({ messages, known, knowledge: await knowledge(), ai: providers.length ? makeAiCaller(providers) : null });
+    reply = await chatReply({ messages, known, knowledge: await knowledge(brand), ai: providers.length ? makeAiCaller(providers) : null, brand });
   }
 
   const saved = await saveChatTurn(
     store,
-    { sid, messages, reply },
+    { sid, messages, reply, brand: brand.leadBrand },
     {
       bookingUrl: bookingUrlFor,
       notifyNew: (lead) => after(() => notifyNewLead(getAuthStore(), lead)),

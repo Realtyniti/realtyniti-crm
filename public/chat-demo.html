@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>RealtyNiti chat assistant (demo)</title>
+<style>
+  :root { --dark:#1b1b19; --accent:#b8945a; --soft:#f6f4ef; --line:#e6e0d3; --text:#2a2a27; --muted:#6d6a63; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: Georgia, "Times New Roman", serif; color:var(--text); background:var(--soft); }
+  .banner { background:#fff3cd; color:#5c4400; font:14px/1.4 system-ui, sans-serif; padding:10px 16px; text-align:center; border-bottom:1px solid #f0dc9a; }
+  header { background:var(--dark); color:#fff; padding:18px 16px; }
+  .wrap { max-width:1040px; margin:0 auto; padding:0 16px; }
+  header .wrap { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:0; }
+  .logo { font-size:22px; letter-spacing:.5px; }
+  .logo span { color:var(--accent); }
+  nav { font:14px system-ui, sans-serif; color:#cfc8b8; }
+  .hero { background:var(--dark); color:#fff; padding:56px 16px 72px; }
+  .hero h1 { font-size:clamp(32px, 6vw, 54px); font-weight:400; margin:0 0 14px; }
+  .hero p { font:17px/1.6 system-ui, sans-serif; color:#d8d2c4; max-width:560px; margin:0; }
+  .tag { font:13px system-ui, sans-serif; text-transform:uppercase; letter-spacing:2px; color:var(--accent); margin-bottom:12px; }
+  section { padding:48px 16px; }
+  h2 { font-weight:400; font-size:28px; margin:0 0 20px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:20px; }
+  .card h3 { margin:0 0 6px; font-weight:400; font-size:21px; }
+  .card p { margin:0; font:14px/1.5 system-ui, sans-serif; color:var(--muted); }
+  .try { font:15px/1.7 system-ui, sans-serif; }
+  .try li { margin-bottom:4px; }
+  footer { font:13px system-ui, sans-serif; color:var(--muted); text-align:center; padding:28px 16px 100px; }
+</style>
+</head>
+<body>
+<div class="banner"><strong>Demo preview.</strong> This page only shows how the chat assistant will look and work on realtyniti.com. It is not the live website. Chats you start here are real tests: if you share a mobile number, a lead is saved in the CRM.</div>
+<header><div class="wrap"><div class="logo">Realty<span>Niti</span></div><nav>Projects · Services · Contact</nav></div></header>
+<div class="hero"><div class="wrap">
+  <div class="tag">Real Estate Ki Sahi Niti</div>
+  <h1>Property, with perspective.</h1>
+  <p>Real estate advisory for considered decisions across Noida, Greater Noida and Delhi NCR.</p>
+</div></div>
+<section><div class="wrap">
+  <h2>Projects we advise on</h2>
+  <div class="grid">
+    <div class="card"><h3>Nirala Grand</h3><p>Nirala India Parivar · Sector 1, Greater Noida West. Authorised partner.</p></div>
+    <div class="card"><h3>The Grand Estate</h3><p>RDS Realty · Sector 1, Greater Noida West. Authorised partner.</p></div>
+    <div class="card"><h3>ACE Arte</h3><p>ACE Group · Sector 150, Noida. Channel partner.</p></div>
+  </div>
+</div></section>
+<section><div class="wrap try">
+  <h2>Things to try in the chat</h2>
+  <ul>
+    <li>Tap the gold chat button at the bottom right.</li>
+    <li>Ask "Which projects do you have in Greater Noida West?" or "Tell me about ACE Arte".</li>
+    <li>Ask about the price. The assistant never gives figures; it offers a call from the team.</li>
+    <li>Say "I want a site visit" or "Talk to a person".</li>
+  </ul>
+</div></section>
+<footer>RealtyNiti, a brand of TATHYA HOMES · +91 92504 17750</footer>
+<script src="/chat-widget.js" data-brand="realtyniti" data-api="/api/chat" defer></script>
+</body>
+</html>

@@ -3,6 +3,7 @@ import { parseBudget, parseMicroMarket, parsePropertyType, parsePurpose } from "
 import { checkMoney } from "../price-guard";
 import type { Purpose } from "../types";
 import type { AiCaller, AiMessage } from "./ai";
+import { BRANDS, type ChatBrand } from "./brands";
 
 /*
  * The assistant's brain. It knows nothing about websites or WhatsApp: it takes a conversation
@@ -20,7 +21,6 @@ import type { AiCaller, AiMessage } from "./ai";
  * person is handed off.
  */
 
-export const BUSINESS_PHONE_DISPLAY = "+91 85959 37880";
 
 export type Ask = "name" | "phone" | "purpose" | "budget" | "visit" | null;
 export type Action = "whatsapp" | "call" | "book";
@@ -195,7 +195,8 @@ function showPhone(p: string): string {
   return m ? `+91 ${m[1]} ${m[2]}` : p;
 }
 
-function handoffText(f: ChatFacts): string {
+function handoffText(f: ChatFacts, b: ChatBrand): string {
+  const BUSINESS_PHONE_DISPLAY = b.phoneDisplay;
   return f.phone
     ? `Thank you${firstName(f)}! I've asked our team to call you on ${showPhone(f.phone)} shortly. If it's urgent, WhatsApp or call us at ${BUSINESS_PHONE_DISPLAY}.`
     : f.name
@@ -214,11 +215,11 @@ const ASK_TEXT: Record<Exclude<Ask, null>, (f: ChatFacts) => string> = {
 const QUESTION_RE = /\?|\b(what|which|where|when|how|is there|are there|do you|does|can you|kya|kahan|kaise|kab|kaun)\b/i;
 
 /** The no-AI flow. */
-export function scriptedReply(f: ChatFacts, lastVisitorText: string, lastAsk: Ask, handoffNow: boolean): BrainReply {
+export function scriptedReply(f: ChatFacts, lastVisitorText: string, lastAsk: Ask, handoffNow: boolean, b: ChatBrand = BRANDS.tathya): BrainReply {
   const ask = nextAsk(f);
   const parts: string[] = [];
   if (f.handoff) {
-    parts.push(handoffText(f));
+    parts.push(handoffText(f, b));
   } else {
     if (lastAsk === "phone" && !f.phone && /\d{5,}/.test(lastVisitorText.replace(/\D/g, "")))
       parts.push("That number doesn't look right. Please share a 10-digit mobile number.");
@@ -255,8 +256,8 @@ function knownLine(f: ChatFacts): string {
   return known.length ? known.join("; ") : "nothing yet";
 }
 
-export function systemPrompt(knowledge: string, f: ChatFacts, ask: Ask): string {
-  return `You are the website assistant of TATHYA HOMES (brand RealtyNiti), a real estate consultancy in Greater Noida West. You chat with visitors on tathyahomes.com.
+export function systemPrompt(knowledge: string, f: ChatFacts, ask: Ask, b: ChatBrand = BRANDS.tathya): string {
+  return `You are the website assistant of ${b.name}, a real estate advisory in Noida and Greater Noida. You chat with visitors on ${b.site}. Always speak as ${b.name}.
 
 Answer only from the facts below. If something is not in them, say the team will confirm it. Never invent figures, dates, distances or approvals.
 NEVER state any price, rate, per sq ft cost, payment plan, EMI, discount, offer or booking amount, and never write rupee amounts. If asked, say prices and offers change often and the team shares the latest price sheet personally.
@@ -345,8 +346,10 @@ export async function chatReply(input: {
   known: ChatFacts;
   knowledge: string;
   ai: AiCaller | null;
+  brand?: ChatBrand;
 }): Promise<BrainReply> {
   const { messages, knowledge, ai } = input;
+  const brand = input.brand ?? BRANDS.tathya;
   const last = messages[messages.length - 1];
   if (!last || last.role !== "visitor") throw new Error("The last message must be the visitor's.");
   const prevBot = [...messages.slice(0, -1)].reverse().find((m) => m.role === "bot");
@@ -359,7 +362,7 @@ export async function chatReply(input: {
       role: m.role === "visitor" ? "user" : "assistant",
       content: m.role === "visitor" ? redact(m.text).slice(0, 600) : m.text.slice(0, 600),
     }));
-    const res = await ai([{ role: "system", content: systemPrompt(knowledge, facts, nextAsk(facts)) }, ...history]);
+    const res = await ai([{ role: "system", content: systemPrompt(knowledge, facts, nextAsk(facts), brand) }, ...history]);
     const j = res ? parseAiJson(res.content) : null;
     const reply = j ? str(j.reply, 1200) : null;
     if (j && reply) {
@@ -376,7 +379,7 @@ export async function chatReply(input: {
       // A handoff without a number must ask for one; with a number, say what happens next.
       const phoneNow = !!facts.phone && !input.known.phone;
       if (facts.handoff && (handoffNow || phoneNow || !facts.phone)) {
-        text = handoffText(facts);
+        text = handoffText(facts, brand);
         asked = facts.phone ? null : "phone";
       }
       return {
@@ -390,5 +393,5 @@ export async function chatReply(input: {
       };
     }
   }
-  return scriptedReply(facts, last.text, lastAsk, facts.handoff && !handoffBefore);
+  return scriptedReply(facts, last.text, lastAsk, facts.handoff && !handoffBefore, brand);
 }

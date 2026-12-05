@@ -4,6 +4,7 @@ import { chatReply, EMPTY_FACTS, readVisitorMessage, redact, type BrainReply, ty
 import { saveChatTurn } from "@/lib/chat/crm";
 import { allowRequest, LIMITS, resetLimits, signBot, verifyBot } from "@/lib/chat/guard";
 import { buildKnowledge } from "@/lib/chat/knowledge";
+import { BRANDS, brandFor } from "@/lib/chat/brands";
 import { MemoryStore } from "@/lib/store/memory";
 import type { Project } from "@/lib/types";
 
@@ -272,5 +273,38 @@ describe("knowledge", () => {
     expect(k).toContain("Test Towers");
     expect(k).toContain("Low-rise, G+4.");
     for (const bad of ["9000000", "30:70", "Free car", "Mr X", "+919000000000", "commission", "6,500", "98100"]) expect(k).not.toContain(bad);
+  });
+});
+
+describe("brands", () => {
+  const rn = BRANDS.realtyniti;
+
+  it("hands off with RealtyNiti's own number on the RealtyNiti site", async () => {
+    const r = await chatReply({ messages: [{ role: "visitor", text: "I want to talk to a real person" }], known: EMPTY_FACTS, knowledge: K, ai: null, brand: rn });
+    expect(r.handoffNow).toBe(true);
+    const r2 = await chatReply({
+      messages: [{ role: "visitor", text: "I want to talk to a real person" }, { role: "bot", text: r.text, ask: r.ask }, { role: "visitor", text: "98765 43210" }],
+      known: r.facts, knowledge: K, ai: null, brand: rn,
+    });
+    expect(r2.text).not.toContain("85959");
+  });
+
+  it("tells the AI which business it speaks for", async () => {
+    const seen: AiMessage[][] = [];
+    await chatReply({ messages: [{ role: "visitor", text: "hello" }], known: EMPTY_FACTS, knowledge: buildKnowledge([], rn), ai: aiReturning({ reply: "Hello!" }, seen), brand: rn });
+    const sys = seen[0].map((m) => m.content).join("\n");
+    expect(sys).toContain("RealtyNiti");
+    expect(sys).toContain("+91 92504 17750");
+    expect(sys).not.toContain("TATHYA HOMES, a real estate consultancy");
+  });
+
+  it("saves the lead under the brand it came from, and defaults to Tathya Homes", async () => {
+    const store = new MemoryStore();
+    const msgs: ChatMessage[] = [{ role: "visitor", text: "my name is Ravi, 9876543210" }];
+    const reply = await chatReply({ messages: msgs, known: EMPTY_FACTS, knowledge: K, ai: null, brand: rn });
+    await saveChatTurn(store, { sid: "sid-rrrrrrrrrrrr", messages: msgs, reply, brand: rn.leadBrand });
+    expect((await store.listLeads())[0].brand).toBe("Realtyniti");
+    expect(brandFor(undefined).key).toBe("tathya");
+    expect(brandFor("nonsense").key).toBe("tathya");
   });
 });
