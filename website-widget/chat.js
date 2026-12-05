@@ -65,7 +65,11 @@
 .thc-hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}\
 .thc-note{font-size:11px;color:#5d6676;padding:0 12px 8px;background:#fff}\
 .thc-note a{color:#5d6676}\
-@media (max-width:480px){.thc-panel{right:8px;left:8px;width:auto;max-width:none;bottom:80px;height:calc(100vh - 100px)}.thc-btn span{display:none}.thc-btn{padding:0 16px}}";
+.thc-tease{position:fixed;right:18px;bottom:86px;z-index:40;max-width:260px;background:#fff;color:#1b2232;border:1px solid "+B.line+";border-radius:16px 16px 4px 16px;box-shadow:0 12px 30px rgba(0,0,0,.18);padding:12px 34px 12px 14px;font:14px/1.45 Inter,system-ui,sans-serif;cursor:pointer;opacity:0;transform:translateY(8px);transition:opacity .3s,transform .3s}\
+.thc-tease.show{opacity:1;transform:none}\
+.thc-tease b{display:block;color:"+B.dark+";margin-bottom:2px}\
+.thc-tease button{position:absolute;top:4px;right:4px;background:none;border:0;color:#5d6676;font-size:18px;line-height:1;cursor:pointer;padding:4px 8px}\
+@media (max-width:480px){.thc-tease{right:12px;bottom:82px;max-width:220px;font-size:13px}.thc-panel{right:8px;left:8px;width:auto;max-width:none;bottom:80px;height:calc(100vh - 100px)}.thc-btn span{display:none}.thc-btn{padding:0 16px}}";
   var style = document.createElement("style");
   style.textContent = css;
   document.head.appendChild(style);
@@ -169,7 +173,35 @@
       .then(function () { busy = false; render(); save(); input.focus(); });
   }
 
+  /* Greeting bubble: once per visit, a few seconds after the page loads, only for visitors who
+     have not chatted yet. Turn off with data-greet="off" on the script tag. */
+  var tease = null;
+  function hideTease(forGood) {
+    if (!tease) return;
+    tease.parentNode && tease.parentNode.removeChild(tease);
+    tease = null;
+    if (forGood) { try { sessionStorage.setItem(KEY + "_greeted", "1"); } catch (e) {} }
+  }
+  function showTease() {
+    if (panel.classList.contains("open") || state.messages.length) return;
+    try { if (sessionStorage.getItem(KEY + "_greeted")) return; sessionStorage.setItem(KEY + "_greeted", "1"); } catch (e) {}
+    tease = el("div", "thc-tease");
+    tease.setAttribute("role", "status");
+    tease.appendChild(el("b", null, "Namaste! \uD83D\uDC4B"));
+    tease.appendChild(document.createTextNode("How may I help you? Ask me about our projects, floor plans or a site visit."));
+    var x = el("button", null, "\u00D7");
+    x.type = "button";
+    x.setAttribute("aria-label", "Close");
+    x.onclick = function (e) { e.stopPropagation(); hideTease(true); };
+    tease.appendChild(x);
+    tease.onclick = function () { hideTease(true); if (!panel.classList.contains("open")) btn.onclick(); };
+    document.body.appendChild(tease);
+    setTimeout(function () { if (tease) tease.className = "thc-tease show"; }, 30);
+  }
+  if ((script && script.getAttribute("data-greet")) !== "off") setTimeout(showTease, 4000);
+
   btn.onclick = function () {
+    hideTease(true);
     var open = panel.classList.toggle("open");
     if (open) { render(); setTimeout(function () { input.focus(); }, 50); }
   };
