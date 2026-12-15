@@ -174,6 +174,55 @@ export async function connectLeadgen(s: LeadgenSetup): Promise<{ step: string; o
   return out;
 }
 
+export interface WhatsAppWebhookSetup {
+  appId: string;
+  appSecret: string;
+  callbackUrl: string;
+  verifyToken: string;
+  /** Set once the number is connected; then the app is also subscribed to that WhatsApp account. */
+  wabaId?: string | null;
+  token?: string | null;
+}
+
+/**
+ * Fields the CRM listens to. "messages" carries buyers' messages and delivery receipts. The other three
+ * come with coexistence (the number stays on the WhatsApp Business app): replies typed in the app,
+ * the chat-history sync and contact changes. The CRM ignores those three for now, so they never
+ * create leads or trigger a reply.
+ */
+export const WHATSAPP_WEBHOOK_FIELDS = ["messages", "smb_message_echoes", "history", "smb_app_state_sync"];
+
+/** Points Meta's WhatsApp webhook at the CRM. Safe to run again; Meta treats both calls as updates. */
+export async function connectWhatsAppWebhook(s: WhatsAppWebhookSetup): Promise<{ step: string; ok: boolean; detail: string }[]> {
+  const out: { step: string; ok: boolean; detail: string }[] = [];
+  const run = async (step: string, call: () => Promise<unknown>) => {
+    try {
+      out.push({ step, ok: true, detail: JSON.stringify(await call()).slice(0, 300) });
+      return true;
+    } catch (e) {
+      out.push({ step, ok: false, detail: (e as Error).message });
+      return false;
+    }
+  };
+  const appOk = await run("app webhook (WhatsApp)", () =>
+    graph(`${s.appId}/subscriptions`, `${s.appId}|${s.appSecret}`, null, {
+      method: "POST",
+      params: {
+        object: "whatsapp_business_account",
+        callback_url: s.callbackUrl,
+        fields: WHATSAPP_WEBHOOK_FIELDS.join(","),
+        verify_token: s.verifyToken,
+      },
+    }),
+  );
+  if (appOk && s.wabaId && s.token) {
+    await run("WhatsApp account subscribed to app", () =>
+      graph(`${s.wabaId}/subscribed_apps`, s.token!, s.appSecret, { method: "POST" }),
+    );
+  }
+  return out;
+}
+
 /** Custom form questions are matched loosely by their field name. */
 function pick(fields: Map<string, string>, ...patterns: RegExp[]): string | null {
   for (const p of patterns) for (const [k, v] of fields) if (p.test(k)) return v;
