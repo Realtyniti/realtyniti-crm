@@ -52,6 +52,15 @@ export default async function WhatsAppSettingsPage() {
           does not change the switches above.
         </p>
         <MetaConnectButton disabled={isReadOnly() || !editor} />
+        <p className="mb-3 mt-5">
+          After connecting the WhatsApp Business app number: copy its contacts and up to 6 months of chats to Meta&apos;s
+          feed. Do this once, within 24 hours of connecting. It sends nothing.
+        </p>
+        <MetaConnectButton
+          disabled={isReadOnly() || !editor}
+          endpoints={[["Sync", "/api/admin/whatsapp-sync"]]}
+          label="Start chat-history sync"
+        />
       </section>
       <section className="panel text-[13px] text-muted">
         <h2 className="eyebrow mb-2 text-ink">What a lead needs before the bot messages it</h2>
