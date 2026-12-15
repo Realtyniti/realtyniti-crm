@@ -93,3 +93,39 @@ describe("Grand Estate form answers", () => {
     expect(i).toMatchObject({ budget_min_inr: 4_500_000, budget_max_inr: 5_500_000, property_type: null, timeline_months: 1, agreed_site_visit: false });
   });
 });
+
+describe("WhatsApp webhook connect", () => {
+  it("subscribes the app, then the WhatsApp account when known", async () => {
+    const { connectWhatsAppWebhook, WHATSAPP_WEBHOOK_FIELDS } = await import("@/lib/intake/meta");
+    const calls: { url: string; body: string }[] = [];
+    const orig = globalThis.fetch;
+    globalThis.fetch = (async (url: string, init?: RequestInit) => {
+      calls.push({ url: String(url), body: String(init?.body ?? "") });
+      return new Response('{"success":true}', { status: 200 });
+    }) as typeof fetch;
+    try {
+      const steps = await connectWhatsAppWebhook({
+        appId: "app1", appSecret: "sec", callbackUrl: "https://x/api/whatsapp", verifyToken: "vt", wabaId: "waba1", token: "tok",
+      });
+      expect(steps.map((s) => s.ok)).toEqual([true, true]);
+      expect(calls[0].url).toContain("/app1/subscriptions");
+      const p = new URLSearchParams(calls[0].body);
+      expect(p.get("object")).toBe("whatsapp_business_account");
+      expect(p.get("fields")).toBe(WHATSAPP_WEBHOOK_FIELDS.join(","));
+      expect(calls[1].url).toContain("/waba1/subscribed_apps");
+      const only = await connectWhatsAppWebhook({ appId: "a", appSecret: "s", callbackUrl: "c", verifyToken: "v" });
+      expect(only).toHaveLength(1);
+    } finally {
+      globalThis.fetch = orig;
+    }
+  });
+
+  it("ignores coexistence echoes and history as inbound", async () => {
+    const { inboundMessages } = await import("@/lib/whatsapp");
+    const body = { entry: [{ changes: [
+      { field: "smb_message_echoes", value: { message_echoes: [{ id: "e1", from: "918595937880", text: { body: "hi" } }] } },
+      { field: "history", value: { history: [] } },
+    ] }] };
+    expect(inboundMessages(body)).toEqual([]);
+  });
+});

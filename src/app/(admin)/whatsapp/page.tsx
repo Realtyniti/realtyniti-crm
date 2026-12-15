@@ -4,6 +4,7 @@ import { getStoreFor } from "@/lib/store";
 import { requirePermission } from "@/lib/auth/session";
 import { can } from "@/lib/auth/roles";
 import { WhatsAppSettingsForm } from "./form";
+import { MetaConnectButton } from "./connect";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,14 @@ export default async function WhatsAppSettingsPage() {
       <section className="panel">
         <h2 className="eyebrow mb-4">Switches</h2>
         <WhatsAppSettingsForm settings={settings} disabled={isReadOnly() || !editor} />
+      </section>
+      <section className="panel text-[13px] text-muted">
+        <h2 className="eyebrow mb-2 text-ink">Meta connection</h2>
+        <p className="mb-3">
+          Tells Meta to deliver WhatsApp messages and lead-ad leads to this CRM. Safe to press again. It sends nothing and
+          does not change the switches above.
+        </p>
+        <MetaConnectButton disabled={isReadOnly() || !editor} />
       </section>
       <section className="panel text-[13px] text-muted">
         <h2 className="eyebrow mb-2 text-ink">What a lead needs before the bot messages it</h2>
