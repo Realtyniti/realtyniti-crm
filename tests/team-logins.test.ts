@@ -26,7 +26,7 @@ import { captureLead } from "@/lib/leads";
 import { MemoryStore } from "@/lib/store/memory";
 import { readOnly } from "@/lib/store/read-only-store";
 import { AccessError, scopedStore } from "@/lib/store/scoped";
-import { notifyAssigned, notifyNewLead } from "@/lib/push";
+import { notifyAssigned, notifyNewLead, notifyUnusableLead } from "@/lib/push";
 
 const ENV = { adminPassword: "old-shared-pass", production: true };
 const PW = "correct horse 1";
@@ -350,6 +350,19 @@ describe("new-lead alerts", () => {
     expect(payload.body).toContain("Asha");
     // The buyer's phone number never goes on a lock screen.
     expect(payload.body).not.toContain("9811111111");
+  });
+
+  it("tell owners and managers (not agents) about a Facebook lead the CRM couldn't save", async () => {
+    const { member: mgr } = await join("Manager", "9876500001", "manager");
+    const { member: a1 } = await join("A1", "9876500002", "agent");
+    for (const m of [owner, mgr, a1]) {
+      await auth.upsertPush({ member_id: m.id, endpoint: `https://push.example/${m.name}`, p256dh: "k", auth: "a", user_agent: null });
+    }
+    const sent: { endpoint: string; body: string }[] = [];
+    const send = async (sub: { endpoint: string }, body: string) => void sent.push({ endpoint: sub.endpoint, body });
+    expect(await notifyUnusableLead(auth, "Asha", send)).toBe(2);
+    expect(sent.map((s) => s.endpoint).sort()).toEqual(["https://push.example/Chetan", "https://push.example/Manager"]);
+    expect(JSON.parse(sent[0].body).body).toContain("Asha");
   });
 
   it("skip the person who added the lead themselves", async () => {

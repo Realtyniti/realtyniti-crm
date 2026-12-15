@@ -87,3 +87,27 @@ export async function notifyAssigned(auth: AuthStore, lead: Lead, memberId: stri
     return 0;
   }
 }
+
+/**
+ * A Meta lead form came in with a phone number the CRM can't use, so no card was made.
+ * Tell the owner and managers to look it up in Meta's Leads Center (Meta keeps it there).
+ * Never carries the phone or email, since alerts show on a locked screen.
+ */
+export async function notifyUnusableLead(auth: AuthStore, name: string | null, send?: Sender): Promise<number> {
+  try {
+    const members = (await auth.listMembers()).filter((m) => m.active && can(m.role, "leads.all"));
+    return await sendToMembers(
+      auth,
+      members.map((m) => m.id),
+      {
+        title: "Facebook lead needs a look",
+        body: `${name?.trim() || "A lead"} left a phone number the CRM can't use. Open Meta's Leads Center to see their details.`,
+        url: "https://business.facebook.com/latest/leads_center",
+      },
+      send ?? null,
+    );
+  } catch (e) {
+    console.error("unusable-lead alert failed", e);
+    return 0;
+  }
+}
