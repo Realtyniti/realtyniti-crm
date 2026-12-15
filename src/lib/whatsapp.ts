@@ -229,3 +229,82 @@ export function statusUpdates(body: unknown): StatusUpdate[] {
   }
   return out;
 }
+
+/**
+ * A message copied from the WhatsApp Business app: either its old chat history (sent once, after
+ * the number was connected) or a message Chetan just sent from the app on his phone (an "echo").
+ * These are only stored on the lead's chat. They never create a lead and never trigger a reply.
+ */
+export interface AppMessage {
+  id: string;
+  /** The buyer's number, +91XXXXXXXXXX. */
+  phone: string;
+  direction: "in" | "out";
+  text: string;
+  timestamp: string;
+  kind: "text" | "media";
+}
+
+type AppMsgRaw = {
+  id?: string;
+  from?: string;
+  to?: string;
+  timestamp?: string;
+  type?: string;
+  text?: { body?: string };
+  button?: { text?: string };
+  interactive?: { button_reply?: { title?: string }; list_reply?: { title?: string } };
+  image?: { caption?: string };
+  video?: { caption?: string };
+  document?: { caption?: string; filename?: string };
+};
+
+function appMessage(m: AppMsgRaw, buyer: string | undefined, direction: "in" | "out"): AppMessage | null {
+  if (!m.id || !buyer || !m.timestamp) return null;
+  const typed = m.text?.body ?? m.button?.text ?? m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title;
+  const caption = m.image?.caption ?? m.video?.caption ?? m.document?.caption ?? m.document?.filename;
+  const ts = new Date(Number(m.timestamp) * 1000);
+  if (Number.isNaN(ts.getTime())) return null;
+  return {
+    id: m.id,
+    phone: `+${buyer.replace(/^\+/, "")}`,
+    direction,
+    text: typed ?? (caption ? `[${m.type ?? "media"}] ${caption}` : `[${m.type ?? "unknown"} message]`),
+    timestamp: ts.toISOString(),
+    kind: typed !== undefined ? "text" : "media",
+  };
+}
+
+/** Pulls Business-app messages (chat history and echoes) out of a WhatsApp webhook body. */
+export function appMessages(body: unknown): AppMessage[] {
+  const out: AppMessage[] = [];
+  type Change = {
+    field?: string;
+    value?: {
+      message_echoes?: AppMsgRaw[];
+      history?: { threads?: { id?: string; messages?: AppMsgRaw[] }[] }[];
+    };
+  };
+  const entries = (body as { entry?: { changes?: Change[] }[] })?.entry ?? [];
+  for (const e of entries) {
+    for (const c of e.changes ?? []) {
+      if (c.field === "smb_message_echoes") {
+        for (const m of c.value?.message_echoes ?? []) {
+          const row = appMessage(m, m.to, "out");
+          if (row) out.push(row);
+        }
+      } else if (c.field === "history") {
+        for (const h of c.value?.history ?? []) {
+          for (const t of h.threads ?? []) {
+            for (const m of t.messages ?? []) {
+              // In a history thread, the thread id is the buyer: anything from them is incoming.
+              const row = appMessage(m, t.id, m.from === t.id ? "in" : "out");
+              if (row) out.push(row);
+            }
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
