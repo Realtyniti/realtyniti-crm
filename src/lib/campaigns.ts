@@ -2,6 +2,7 @@ import { GRAPH_API } from "./intake/meta";
 import type { Store } from "./store/types";
 import type { Campaign, CampaignAudience, Lead, NewCampaign, WaMessage } from "./types";
 import type { MetaTemplateRef, SendResult, WhatsAppSender } from "./whatsapp";
+import { customerName } from "./templates";
 
 /*
  * WhatsApp marketing campaigns. Bro picks an approved Meta picture template and a group of CRM
@@ -153,8 +154,7 @@ export async function loadTemplateOptions(): Promise<{ templates: TemplateOption
 
 /** What a template's variables become for one lead. */
 export function leadVars(lead: Pick<Lead, "name" | "micro_market"> | null, fallbackName = "there"): Record<string, string> {
-  const first = lead?.name?.trim().split(/\s+/)[0];
-  return { name: first || fallbackName, area: lead?.micro_market?.trim() || "your preferred area" };
+  return { name: customerName(lead?.name) ?? fallbackName, area: lead?.micro_market?.trim() || "your preferred area" };
 }
 
 /** Named variables keep their names; numbered ones map {{1}} to the name and {{2}} to the area. */
@@ -240,7 +240,7 @@ export async function sendOwnerCopy(store: Store, sender: WhatsAppSender, campai
   const earlier = (await store.listCampaignMessages(c.id)).filter((m) => m.direction === "out" && m.phone === c.owner_phone);
   if (earlier.some((m) => WENT_OUT.has(m.status) || m.status === "sending")) throw new CampaignError("Your copy has already been sent.");
   const firstLead = c.lead_ids.length ? await store.getLead(c.lead_ids[0]) : null;
-  const vars = { ...leadVars(firstLead), name: ownerName?.trim().split(/\s+/)[0] || "there" };
+  const vars = { ...leadVars(firstLead), name: customerName(ownerName) ?? "there" };
   const r = await sender.sendTemplate(c.owner_phone, templateFor(c, vars), {
     automated: false,
     actor: "chetan",

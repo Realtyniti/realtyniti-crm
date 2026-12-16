@@ -4,7 +4,7 @@ import { captureLead, closeLead, updateRequirement } from "./leads";
 import { parseBudget, parseMicroMarket, parsePropertyType, parsePurpose, parseTimelineMonths } from "./parse";
 import { checkMoney } from "./price-guard";
 import type { Store } from "./store/types";
-import { DEFAULT_BRAND, firstReplyKey, renderForSending, TemplateError } from "./templates";
+import { customerName, DEFAULT_BRAND, firstReplyKey, renderForSending, TemplateError } from "./templates";
 import { formatBudget } from "./format";
 import type { Lead, Requirement, WaMessage } from "./types";
 import { applyStatus, type SendProblem } from "./wa-gate";
@@ -135,7 +135,7 @@ export async function sendApprovedResult(
   let text: string;
   try {
     if (!t) throw new TemplateError(`Template "${key}" does not exist.`);
-    text = renderForSending(t, { name: lead.name?.split(" ")[0], micro_market: lead.micro_market, brand: lead.brand, ...vars });
+    text = renderForSending(t, { name: customerName(lead.name), micro_market: lead.micro_market, brand: lead.brand, ...vars });
   } catch (e) {
     if (!(e instanceof TemplateError)) throw e;
     await addFlagOnce(store, lead.id, `Not sent: ${e.message}`);
@@ -315,7 +315,7 @@ export async function greetNewLead(store: Store, cfg: CatcherConfig, lead: Lead,
   }
   const r = await cfg.sender.sendTemplate(
     lead.phone,
-    { ...cfg.openerTemplate, params: [lead.name?.split(" ")[0] ?? "there", lead.brand] },
+    { ...cfg.openerTemplate, params: [customerName(lead.name) ?? "there", lead.brand] },
     { leadId: lead.id, automated: true, actor: "bot", sendKey: `${trigger}:opener` },
   );
   if (await recordSend(store, lead, r, `Sent WhatsApp opener (${cfg.openerTemplate.name}).`)) {

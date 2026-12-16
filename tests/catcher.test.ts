@@ -35,7 +35,7 @@ describe("Lead Catcher conversation", () => {
   it("greets, asks the five questions one at a time, tags hot and alerts Chetan", async () => {
     await handleInbound(store, cfg, msg("Hi, saw your video on Greater Noida West"));
     expect(toBuyer()).toHaveLength(2);
-    expect(toBuyer()[0]).toMatch(/^Hi Ravi, thanks for reaching out/);
+    expect(toBuyer()[0]).toMatch(/^Hi Ravi Ji, thanks for reaching out/);
     expect(toBuyer()[1]).toMatch(/budget/i);
 
     // Location was already in the first message? No: it is asked in order regardless of mentions.
@@ -127,7 +127,7 @@ describe("greeting form leads", () => {
     cfg.openerTemplate = { name: "realtyniti_opener", language: "en" };
     const { lead } = await captureLead(store, { source: "meta", phone: BUYER, name: "Ravi Kumar" });
     await greetNewLead(store, cfg, lead);
-    expect(sender.sent[0].template).toEqual({ name: "realtyniti_opener", language: "en", params: ["Ravi", "Realtyniti"] });
+    expect(sender.sent[0].template).toEqual({ name: "realtyniti_opener", language: "en", params: ["Ravi Ji", "Realtyniti"] });
 
     // When they reply, the questions start.
     await handleInbound(store, cfg, msg("Yes please"));
@@ -138,7 +138,7 @@ describe("greeting form leads", () => {
     cfg.openerTemplate = { name: "brand_opener", language: "en" };
     const { lead } = await captureLead(store, { source: "meta", brand: "Tathya Homes", phone: BUYER, name: "Ravi Kumar" });
     await greetNewLead(store, cfg, lead);
-    expect(sender.sent[0].template?.params).toEqual(["Ravi", "Tathya Homes"]);
+    expect(sender.sent[0].template?.params).toEqual(["Ravi Ji", "Tathya Homes"]);
 
     // Same buyer later messages the WhatsApp number directly: still a Tathya Homes lead.
     const again = await captureLead(store, { source: "whatsapp", phone: BUYER });

@@ -141,7 +141,7 @@ describe("campaign flow", () => {
 
     const own = await sendOwnerCopy(store, cfg.sender, c.id, "Chetan Prakash");
     expect(own.status).toBe("sent");
-    expect(meta.sent[0]).toMatchObject({ to: OWNER, t: { name: "rn_followup_warm", params: ["Chetan", "Noida Extension"], headerImage: expect.stringContaining("/wa/03-followup-warm.jpg") } });
+    expect(meta.sent[0]).toMatchObject({ to: OWNER, t: { name: "rn_followup_warm", params: ["Chetan Ji", "Noida Extension"], headerImage: expect.stringContaining("/wa/03-followup-warm.jpg") } });
     await expect(sendOwnerCopy(store, cfg.sender, c.id, "Chetan")).rejects.toThrow(/already/);
 
     const s1 = await sendToCustomers(store, cfg.sender, c.id);
@@ -238,5 +238,15 @@ describe("campaign flow", () => {
     expect(s.failed).toBe(3);
     expect(s.stoppedEarly).toMatch(/refused 3/);
     expect((await store.getLead(leads[0].id))!.needs_chetan).toBe(false);
+  });
+});
+
+describe("customers are addressed with Ji", () => {
+  it("adds Ji once, and not to the fallback", async () => {
+    const { customerName } = await import("@/lib/templates");
+    expect(customerName("Ravi Kumar")).toBe("Ravi Ji");
+    expect(customerName("Sharmaji")).toBe("Sharmaji");
+    expect(customerName("  ")).toBeNull();
+    expect(customerName(null)).toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 import { normalisePhone } from "../phone";
+import { customerName } from "../templates";
 import { parseBudget, parseMicroMarket, parsePropertyType, parsePurpose } from "../parse";
 import { checkMoney } from "../price-guard";
 import type { Purpose } from "../types";
@@ -185,7 +186,7 @@ function quickFor(ask: Ask, f: ChatFacts): string[] {
 }
 
 function firstName(f: ChatFacts): string {
-  return f.name ? `, ${f.name.split(" ")[0]}` : "";
+  return f.name ? `, ${customerName(f.name)}` : "";
 }
 
 const PRICE_LINE = "Prices and offers change often, so our team shares the latest price sheet personally.";

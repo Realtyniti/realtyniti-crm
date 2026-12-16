@@ -141,6 +141,17 @@ const FALLBACKS: Record<string, string> = {
 
 export class TemplateError extends Error {}
 
+/**
+ * How a customer is addressed in every message the CRM sends: their first name with "Ji"
+ * ("Ravi Ji"), as Bro asked on 17 Dec 2026. Null when there is no name, so the usual fallback
+ * ("there") is used without "Ji". A name that already ends in "ji" is left as it is.
+ */
+export function customerName(name: string | null | undefined): string | null {
+  const first = name?.trim().split(/\s+/)[0];
+  if (!first) return null;
+  return /ji$/i.test(first) ? first : `${first} Ji`;
+}
+
 /** Problems that would stop a template being approved. */
 export function templateProblems(body: string): string[] {
   const money = checkMoney(body);

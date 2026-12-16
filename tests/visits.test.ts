@@ -99,7 +99,7 @@ describe("Site Visit Booker", () => {
     }
     const lead = (await store.findLeadByPhone(BUYER))!;
     expect(sender.sent.filter((m) => m.to === BUYER).at(-1)?.text).toBe(
-      `Great, Ravi! Pick a day and time that suits you for the site visit here: https://x/book/${lead.id}`,
+      `Great, Ravi Ji! Pick a day and time that suits you for the site visit here: https://x/book/${lead.id}`,
     );
   });
 });
