@@ -24,6 +24,7 @@ import {
   Search,
   SearchCheck,
   Upload,
+  Megaphone,
   Users,
   X,
   type LucideIcon,
@@ -54,6 +55,7 @@ const GROUPS: { label: string | null; items: NavItem[] }[] = [
     items: [
       { href: "/match", label: "Match Finder", icon: SearchCheck },
       { href: "/import", label: "Import", icon: Upload, needs: "leads.import" },
+      { href: "/campaigns", label: "Campaigns", icon: Megaphone, needs: "campaigns" },
     ],
   },
   { label: "Insights", items: [{ href: "/channels", label: "Channels", icon: Radio, needs: "insights" }] },

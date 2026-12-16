@@ -8,6 +8,7 @@ import { DEFAULT_BRAND, firstReplyKey, renderForSending, TemplateError } from ".
 import { formatBudget } from "./format";
 import type { Lead, Requirement, WaMessage } from "./types";
 import { applyStatus, type SendProblem } from "./wa-gate";
+import { classifyTap } from "./campaigns";
 import { windowOpen, type InboundMessage, type SendResult, type StatusUpdate, type WhatsAppSender } from "./whatsapp";
 
 /*
@@ -75,7 +76,7 @@ export function looksHinglish(text: string): boolean {
 }
 
 const YES = /\b(yes|yeah|yep|yup|haan|han|ha|sure|ok|okay|definitely|zaroor|jarur|ji)\b/i;
-const STOP = /^\s*(stop|unsubscribe|band karo|mat bhejo)\s*[.!]*\s*$/i;
+const STOP = /^\s*(stop|stop promotions|unsubscribe|band karo|mat bhejo)\s*[.!]*\s*$/i;
 const NO = /\b(no|nope|nahi|nahin|not now|later|baad mein)\b/i;
 
 /** Reads the buyer's reply to the question we asked into card fields. */
@@ -193,7 +194,8 @@ const PROBLEM_TEXT: Record<SendProblem, string> = {
 
 /** The send gate's report of a buyer message that may not have arrived (wired up in catcher-config). */
 export async function reportSendProblem(store: Store, cfg: CatcherConfig, m: WaMessage, problem: SendProblem): Promise<void> {
-  if (!m.lead_id) return;
+  // Campaign messages are reported on the campaign screen, not one alert per customer.
+  if (!m.lead_id || m.campaign_id) return;
   const why = m.error ? ` (${m.error.slice(0, 160)})` : "";
   await flagForReview(store, cfg, m.lead_id, `${PROBLEM_TEXT[problem]}${why}.`, `problem:${m.id}`);
 }
@@ -205,6 +207,8 @@ export async function reportSendProblem(store: Store, cfg: CatcherConfig, m: WaM
 export async function handleReceipt(store: Store, cfg: CatcherConfig, update: StatusUpdate): Promise<void> {
   const r = await applyStatus(store, update);
   if (!r?.newlyFailed || !r.message.lead_id || r.message.direction !== "out") return;
+  // A campaign message that failed (often Meta's own limit on marketing per person) shows as a red tick on the campaign screen.
+  if (r.message.campaign_id) return;
   if (cfg.chetanPhone && r.message.phone === cfg.chetanPhone) return;
   const why = update.error ?? "no reason given";
   await flagForReview(store, cfg, r.message.lead_id, `WhatsApp message failed to deliver (${why}).`, `failed:${update.wamid}`);
@@ -335,6 +339,9 @@ export async function handleInbound(store: Store, cfg: CatcherConfig, msg: Inbou
     now,
   );
   if (r.duplicateDelivery) return r.lead;
+  // A reply or button tap on a campaign message is counted on that campaign.
+  const answered = msg.contextWamid ? await store.findWaMessage({ wamid: msg.contextWamid }) : null;
+  const campaignId = answered?.direction === "out" ? (answered.campaign_id ?? null) : null;
   // The message log keeps every inbound message once (wamid is unique); a duplicate stops here too.
   const logged = await store.addWaMessage({
     lead_id: r.lead.id,
@@ -350,15 +357,49 @@ export async function handleInbound(store: Store, cfg: CatcherConfig, msg: Inbou
     automated: false,
     send_key: null,
     created_at: msg.timestamp,
+    // Only written when set, so this also runs against a database without these columns yet.
+    ...(campaignId ? { campaign_id: campaignId } : {}),
+    ...(campaignId && msg.contextWamid ? { context_wamid: msg.contextWamid } : {}),
   });
   if (!logged) return r.lead;
   // Everything sent because of this message carries its wamid, so reprocessing it cannot send twice.
   const trigger = `in:${msg.id}`;
 
-  // "STOP" opts the buyer out: no reply, no follow-ups, and Chetan can see why on the card.
-  if (STOP.test(msg.text)) {
-    await store.updateLead(r.lead.id, { last_inbound_at: msg.timestamp, awaiting_question: null, wa_auto_allowed: false });
+  // "STOP" opts the buyer out: no reply, no follow-ups, no marketing ever again, and Chetan can see why on the card.
+  if (!msg.button && STOP.test(msg.text)) {
+    await store.updateLead(r.lead.id, {
+      last_inbound_at: msg.timestamp,
+      awaiting_question: null,
+      wa_auto_allowed: false,
+      wa_marketing_opt_out_at: r.lead.wa_marketing_opt_out_at ?? msg.timestamp,
+    });
     return closeLead(store, r.lead.id, "lost", "Asked to stop messages");
+  }
+
+  // A quick-reply button on a template ("Book a visit", "Not now", "Stop promotions"...).
+  if (msg.button) {
+    const tap = classifyTap(msg.button.text);
+    const where = campaignId ? " on a WhatsApp campaign" : "";
+    if (tap !== "continue") {
+      const base = { last_inbound_at: msg.timestamp, followups_unanswered: 0 };
+      if (tap === "stop") {
+        // Opted out of marketing only; the lead stays open and a person can still reply to them.
+        const lead = await store.updateLead(r.lead.id, { ...base, wa_marketing_opt_out_at: r.lead.wa_marketing_opt_out_at ?? msg.timestamp });
+        await store.addEvent({ lead_id: lead.id, kind: "flag", channel: "whatsapp", body: `Tapped "${msg.button.text}"${where}: no more marketing messages to this lead.` });
+        return lead;
+      }
+      if (tap === "quiet") {
+        const lead = await store.updateLead(r.lead.id, base);
+        await store.addEvent({ lead_id: lead.id, kind: "note", channel: "whatsapp", body: `Tapped "${msg.button.text}"${where}.` });
+        return lead;
+      }
+      // They asked for something: a person follows up.
+      const reason = `Tapped "${msg.button.text}"${where}. One of the team should get back to them.`;
+      const lead = await store.updateLead(r.lead.id, { ...base, needs_chetan: true, needs_chetan_reason: r.lead.needs_chetan ? r.lead.needs_chetan_reason : reason });
+      await store.addEvent({ lead_id: lead.id, kind: "flag", channel: "whatsapp", body: reason });
+      await alertChetan(store, cfg, lead, `👆 ${lead.name ?? "A lead"} ${lead.phone} tapped "${msg.button.text}"${where}`, trigger);
+      return lead;
+    }
   }
 
   let lead = await store.updateLead(r.lead.id, {

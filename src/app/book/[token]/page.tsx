@@ -28,7 +28,7 @@ export default async function BookPage({ params }: { params: Promise<{ token: st
   return (
     <Shell>
       <h1 className="text-xl font-semibold">Hi {lead.name?.split(" ")[0] ?? "there"}, book your site visit</h1>
-      <p className="text-sm text-stone-600">Chetan will meet you at the site. Pick any time below.</p>
+      <p className="text-sm text-stone-600">One of our team members will meet you at the site. Pick any time below.</p>
       {currentSlot && (
         <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">
           You are booked for <strong>{formatSlot(currentSlot)}, {currentSlot.area}</strong>. Picking a new time below moves it.
@@ -37,7 +37,7 @@ export default async function BookPage({ params }: { params: Promise<{ token: st
       {options.length ? (
         <BookingForm token={token} slots={options} pickups={PICKUP_POINTS} />
       ) : (
-        <p className="text-stone-700">No visit times are open right now. Chetan will message you with options shortly.</p>
+        <p className="text-stone-700">No visit times are open right now. One of our team members will get back to you with options shortly.</p>
       )}
     </Shell>
   );

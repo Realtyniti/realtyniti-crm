@@ -43,7 +43,9 @@ export type Permission =
   /** Open the Templates and WhatsApp screens (read-only unless "settings"). */
   | "settings.view"
   /** Add, deactivate and reset team members. */
-  | "team";
+  | "team"
+  /** Create and send WhatsApp marketing campaigns. */
+  | "campaigns";
 
 const ALLOWED: Record<Permission, readonly Role[]> = {
   "leads.all": ["owner", "manager"],
@@ -56,6 +58,7 @@ const ALLOWED: Record<Permission, readonly Role[]> = {
   settings: ["owner"],
   "settings.view": ["owner", "reviewer"],
   team: ["owner"],
+  campaigns: ["owner"],
 };
 
 export function can(role: Role | null | undefined, permission: Permission): boolean {

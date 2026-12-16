@@ -43,7 +43,7 @@ describe("templates", () => {
 
   it("fills placeholders once approved", () => {
     const text = renderForSending({ ...t, approved_at: "2026-10-26" }, { name: "Ravi" });
-    expect(text).toMatch(/^Hi Ravi, this is Chetan/);
+    expect(text).toMatch(/^Hi Ravi, this is Aisha/);
   });
 
   it("blocks money smuggled in through a variable", () => {

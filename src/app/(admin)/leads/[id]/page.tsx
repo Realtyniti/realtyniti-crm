@@ -195,6 +195,11 @@ export default async function LeadDetailsPage({
               <NameFlag raw={dn.raw} />
               <TemperatureBadge value={lead.temperature} />
               <StatusBadge value={lead.status} />
+              {lead.wa_marketing_opt_out_at && (
+                <span className="rounded-full bg-hot-soft px-2 py-0.5 text-[11px] font-semibold text-hot" title={`Since ${formatDate(lead.wa_marketing_opt_out_at)}`}>
+                  No marketing (said STOP)
+                </span>
+              )}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
               <span className="font-medium text-ink tabular-nums">{formatPhone(lead.phone)}</span>

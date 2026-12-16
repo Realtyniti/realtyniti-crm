@@ -11,6 +11,15 @@ export interface MetaTemplateRef {
   name: string;
   language: string;
   params: string[];
+  /**
+   * For templates Meta stores with named variables ({{name}}, {{area}}): the variable names, in the
+   * same order as params. Absent means numbered variables ({{1}}, {{2}}).
+   */
+  paramNames?: string[];
+  /** Public https link to the header picture, for templates with an image header. */
+  headerImage?: string | null;
+  /** The message as the buyer will read it, for the CRM's log (Meta only gets the parts). */
+  preview?: string;
 }
 
 /** Who is sending and why. Omitted means an automatic message from the bot, the strictest case. */
@@ -26,6 +35,8 @@ export interface SendContext {
    * Required for every automatic message.
    */
   sendKey?: string | null;
+  /** The marketing campaign this message belongs to. */
+  campaignId?: string | null;
 }
 
 export interface SendResult {
@@ -108,17 +119,22 @@ export class CloudApiSender implements WhatsAppSender {
 
   sendTemplate(to: string, t: MetaTemplateRef) {
     // Template parameters may not contain newlines or tabs.
-    const params = t.params.map((p) => ({ type: "text", text: p.replace(/\s+/g, " ").trim() || "-" }));
-    return this.post({
-      to: to.replace("+", ""),
-      type: "template",
-      template: {
-        name: t.name,
-        language: { code: t.language },
-        components: params.length ? [{ type: "body", parameters: params }] : [],
-      },
-    });
+    return this.post({ to: to.replace("+", ""), type: "template", template: templatePayload(t) });
   }
+}
+
+/** The "template" part of a Cloud API send: header picture, then the body's variables. */
+export function templatePayload(t: MetaTemplateRef) {
+  // Template parameters may not contain newlines or tabs.
+  const params = t.params.map((p, i) => ({
+    type: "text",
+    ...(t.paramNames?.[i] ? { parameter_name: t.paramNames[i] } : {}),
+    text: p.replace(/\s+/g, " ").trim() || "-",
+  }));
+  const components: object[] = [];
+  if (t.headerImage) components.push({ type: "header", parameters: [{ type: "image", image: { link: t.headerImage } }] });
+  if (params.length) components.push({ type: "body", parameters: params });
+  return { name: t.name, language: { code: t.language }, components };
 }
 
 /** Records what would have been sent. Used until WhatsApp is connected, and in tests. */
@@ -143,6 +159,10 @@ export interface InboundMessage {
   timestamp: string;
   /** text for typed words and button taps; media for images, voice notes, documents and the like. */
   kind?: "text" | "media";
+  /** Set when the buyer tapped a quick-reply button on a template (text is the button's label). */
+  button?: { text: string; payload: string | null };
+  /** Meta's id of the message this one answers (for a button tap: the template message). */
+  contextWamid?: string | null;
 }
 
 type WaValue = {
@@ -160,7 +180,8 @@ type WaValue = {
     timestamp: string;
     type: string;
     text?: { body: string };
-    button?: { text: string };
+    button?: { text: string; payload?: string };
+    context?: { id?: string };
     interactive?: { button_reply?: { title: string }; list_reply?: { title: string } };
   }[];
 };
@@ -187,6 +208,9 @@ export function inboundMessages(body: unknown): InboundMessage[] {
           text,
           timestamp: new Date(Number(m.timestamp) * 1000).toISOString(),
           kind: m.text || m.button || m.interactive ? "text" : "media",
+          ...(m.button ? { button: { text: m.button.text, payload: m.button.payload ?? null } } : {}),
+          ...(m.interactive?.button_reply ? { button: { text: m.interactive.button_reply.title, payload: null } } : {}),
+          ...(m.context?.id ? { contextWamid: m.context.id } : {}),
         });
       }
     }
