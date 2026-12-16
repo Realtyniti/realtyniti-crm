@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { DEFAULT_TEMPLATES } from "../templates";
-import { SAFE_WHATSAPP_SETTINGS, type ChannelSpend, type Lead, type LeadEvent, type LeadTouch, type MessageTemplate, type NewWaMessage, type Project, type ProjectInput, type SiteVisit, type VisitSlot, type WaMessage, type WhatsAppSettings } from "../types";
+import { SAFE_WHATSAPP_SETTINGS, type Campaign, type NewCampaign, type ChannelSpend, type Lead, type LeadEvent, type LeadTouch, type MessageTemplate, type NewWaMessage, type Project, type ProjectInput, type SiteVisit, type VisitSlot, type WaMessage, type WhatsAppSettings } from "../types";
 import { compareLeads, matchesQuery, matchesView, type LeadQuery, type LeadView } from "../lead-views";
 import type { LeadFilter, LeadPatch, NewLead, Store, VisitFilter } from "./types";
 
@@ -18,6 +18,7 @@ export class MemoryStore implements Store {
   private spend = new Map<string, ChannelSpend>();
   private waMessages: WaMessage[] = [];
   private waSettings: WhatsAppSettings = { ...SAFE_WHATSAPP_SETTINGS };
+  private campaigns = new Map<string, Campaign>();
 
   constructor() {
     const now = new Date().toISOString();
@@ -284,6 +285,32 @@ export class MemoryStore implements Store {
         .filter((m) => m.direction === "out" && m.lead_id && wanted.has(m.lead_id) && ["sent", "delivered", "read"].includes(m.status))
         .map((m) => m.lead_id!),
     );
+  }
+
+  async listCampaignMessages(campaignId: string) {
+    return this.waMessages.filter((m) => m.campaign_id === campaignId).sort((a, b) => a.created_at.localeCompare(b.created_at));
+  }
+
+  async listCampaigns() {
+    return [...this.campaigns.values()].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }
+
+  async getCampaign(id: string) {
+    return this.campaigns.get(id) ?? null;
+  }
+
+  async insertCampaign(c: NewCampaign) {
+    const row: Campaign = { ...c, id: randomUUID(), status: "draft", created_at: new Date().toISOString(), sent_at: null };
+    this.campaigns.set(row.id, row);
+    return row;
+  }
+
+  async updateCampaignIf(id: string, from: Campaign["status"][], patch: Partial<Pick<Campaign, "status" | "sent_at">>) {
+    const c = this.campaigns.get(id);
+    if (!c || !from.includes(c.status)) return null;
+    const next = { ...c, ...patch };
+    this.campaigns.set(id, next);
+    return next;
   }
 
   async getWhatsAppSettings() {

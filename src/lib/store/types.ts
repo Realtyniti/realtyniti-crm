@@ -1,7 +1,10 @@
 import type { LeadPage, LeadQuery, LeadView } from "../lead-views";
-import type { ChannelSpend, Lead, LeadEvent, LeadTouch, MessageTemplate, NewWaMessage, Project, ProjectInput, SiteVisit, VisitSlot, WaMessage, WhatsAppSettings } from "../types";
+import type { Campaign, NewCampaign, ChannelSpend, Lead, LeadEvent, LeadTouch, MessageTemplate, NewWaMessage, Project, ProjectInput, SiteVisit, VisitSlot, WaMessage, WhatsAppSettings } from "../types";
 
-export type NewLead = Omit<Lead, "id" | "created_at" | "updated_at" | "assigned_to"> & { assigned_to?: string | null };
+export type NewLead = Omit<Lead, "id" | "created_at" | "updated_at" | "assigned_to" | "wa_marketing_opt_out_at"> & {
+  assigned_to?: string | null;
+  wa_marketing_opt_out_at?: string | null;
+};
 export type LeadPatch = Partial<Omit<Lead, "id" | "created_at" | "updated_at">>;
 
 /** The few requirement fields the dashboard's market brief counts, for every lead. */
@@ -82,6 +85,16 @@ export interface Store {
   listWaMessages(leadId: string): Promise<WaMessage[]>;
   /** Lead ids (of those given) that have at least one outbound WhatsApp message Meta accepted (sent, delivered or read). */
   leadsContactedOnWhatsApp(leadIds: string[]): Promise<Set<string>>;
+
+  /** Every message of a campaign: the owner copy, each customer's message, and button taps on them. */
+  listCampaignMessages(campaignId: string): Promise<WaMessage[]>;
+
+  /** WhatsApp marketing campaigns, newest first. */
+  listCampaigns(): Promise<Campaign[]>;
+  getCampaign(id: string): Promise<Campaign | null>;
+  insertCampaign(c: NewCampaign): Promise<Campaign>;
+  /** Changes a campaign only if its status is still one of `from` (compare-and-set); null when it had moved on. */
+  updateCampaignIf(id: string, from: Campaign["status"][], patch: Partial<Pick<Campaign, "status" | "sent_at">>): Promise<Campaign | null>;
 
   getWhatsAppSettings(): Promise<WhatsAppSettings>;
   updateWhatsAppSettings(patch: Partial<Omit<WhatsAppSettings, "updated_at">>): Promise<WhatsAppSettings>;

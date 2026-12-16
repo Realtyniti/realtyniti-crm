@@ -12,37 +12,37 @@ export const DEFAULT_TEMPLATES: Omit<MessageTemplate, "approved_at" | "updated_a
     key: "first_reply.meta",
     channel: "meta",
     purpose: "First reply to a Meta lead form",
-    body: "Hi {{name}}, this is Chetan from {{brand}}. Thanks for your enquiry on Facebook/Instagram. I help buyers and investors across Noida, Greater Noida and the Yamuna Expressway. Can I ask a few quick questions so I share only what fits you?",
+    body: "Hi {{name}}, this is Aisha from {{brand}}. Thanks for your enquiry on Facebook/Instagram. We help buyers and investors across Noida, Greater Noida and the Yamuna Expressway. Can I ask a few quick questions so we share only what fits you?",
   },
   {
     key: "first_reply.youtube",
     channel: "youtube",
     purpose: "First reply to a YouTube comment asking for details",
-    body: "Hi {{name}}, Chetan from {{brand}} here. Thanks for watching and asking on YouTube. Happy to help you shortlist the right project. A few quick questions first?",
+    body: "Hi {{name}}, Aisha from {{brand}} here. Thanks for watching and asking on YouTube. Happy to help you shortlist the right project. A few quick questions first?",
   },
   {
     key: "first_reply.whatsapp",
     channel: "whatsapp",
     purpose: "First reply to a new WhatsApp message from an unknown number",
-    body: "Hi {{name}}, thanks for reaching out to {{brand}}. I'm Chetan. To suggest the right projects in Noida, Greater Noida or the Yamuna Expressway, can I ask you a few quick questions?",
+    body: "Hi {{name}}, thanks for reaching out to {{brand}}. I'm Aisha. To suggest the right projects in Noida, Greater Noida or the Yamuna Expressway, can I ask you a few quick questions?",
   },
   {
     key: "first_reply.website",
     channel: "website",
     purpose: "First reply to a website form",
-    body: "Hi {{name}}, Chetan from {{brand}} here. I got your enquiry from our website. A few quick questions so I can shortlist the right projects for you?",
+    body: "Hi {{name}}, Aisha from {{brand}} here. We got your enquiry from our website. A few quick questions so we can shortlist the right projects for you?",
   },
   {
     key: "first_reply.referral",
     channel: "referral",
     purpose: "First reply to a referral",
-    body: "Hi {{name}}, Chetan from {{brand}} here. {{referrer}} mentioned you're looking at property. Glad to help. Can I ask a few quick questions?",
+    body: "Hi {{name}}, Aisha from {{brand}} here. {{referrer}} mentioned you're looking at property. Glad to help. Can I ask a few quick questions?",
   },
   {
     key: "money_question.hold",
     channel: null,
     purpose: "Reply when a buyer asks about price, payment plan or offers",
-    body: "Good question, {{name}}. Chetan will personally share the latest sheet and details with you shortly.",
+    body: "Good question, {{name}}. One of our team members will get back to you shortly with the latest details.",
   },
   {
     key: "warm.project_overview",
@@ -75,8 +75,8 @@ export const DEFAULT_TEMPLATES: Omit<MessageTemplate, "approved_at" | "updated_a
   {
     key: "catcher.hot_handoff",
     channel: null,
-    purpose: "Hot lead: tell the buyer Chetan will call to fix the visit",
-    body: "Great, {{name}}. Chetan will call you shortly to fix a convenient time for the site visit.",
+    purpose: "Hot lead: tell the buyer a team member will call to fix the visit",
+    body: "Great, {{name}}. One of our team members will call you shortly to fix a convenient time for the site visit.",
   },
   {
     key: "catcher.hot_booking",
@@ -88,7 +88,7 @@ export const DEFAULT_TEMPLATES: Omit<MessageTemplate, "approved_at" | "updated_a
     key: "visit.confirmed",
     channel: null,
     purpose: "Site visit booked: confirmation to the buyer",
-    body: "Your site visit is confirmed, {{name}}: {{when}}, {{area}}. {{address}} {{map_url}} Chetan will meet you there. To change the time, use the same link: {{booking_link}}",
+    body: "Your site visit is confirmed, {{name}}: {{when}}, {{area}}. {{address}} {{map_url}} One of our team members will meet you there. To change the time, use the same link: {{booking_link}}",
   },
   {
     key: "visit.reminder_evening",
@@ -140,6 +140,17 @@ const FALLBACKS: Record<string, string> = {
 };
 
 export class TemplateError extends Error {}
+
+/**
+ * How a customer is addressed in every message the CRM sends: their first name with "Ji"
+ * ("Ravi Ji"), as Bro asked on 17 Dec 2026. Null when there is no name, so the usual fallback
+ * ("there") is used without "Ji". A name that already ends in "ji" is left as it is.
+ */
+export function customerName(name: string | null | undefined): string | null {
+  const first = name?.trim().split(/\s+/)[0];
+  if (!first) return null;
+  return /ji$/i.test(first) ? first : `${first} Ji`;
+}
 
 /** Problems that would stop a template being approved. */
 export function templateProblems(body: string): string[] {

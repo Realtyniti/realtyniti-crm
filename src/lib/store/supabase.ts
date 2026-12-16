@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { SAFE_WHATSAPP_SETTINGS, type ChannelSpend, type Lead, type LeadEvent, type LeadTouch, type MessageTemplate, type NewWaMessage, type Project, type ProjectInput, type SiteVisit, type VisitSlot, type WaMessage, type WhatsAppSettings } from "../types";
+import { SAFE_WHATSAPP_SETTINGS, type Campaign, type NewCampaign, type ChannelSpend, type Lead, type LeadEvent, type LeadTouch, type MessageTemplate, type NewWaMessage, type Project, type ProjectInput, type SiteVisit, type VisitSlot, type WaMessage, type WhatsAppSettings } from "../types";
 import { cleanSearch, viewWindow, type LeadQuery, type LeadView } from "../lead-views";
 import type { LeadFacts, LeadFilter, LeadPatch, NewLead, Store, VisitFilter } from "./types";
 
@@ -253,6 +253,26 @@ export class SupabaseStore implements Store {
         .in("lead_id", leadIds),
     );
     return new Set(rows.map((r) => r.lead_id));
+  }
+
+  async listCampaignMessages(campaignId: string) {
+    return many<WaMessage>(await this.db.from("wa_messages").select("*").eq("campaign_id", campaignId).order("created_at").limit(2000));
+  }
+
+  async listCampaigns() {
+    return many<Campaign>(await this.db.from("campaigns").select("*").order("created_at", { ascending: false }).limit(200));
+  }
+
+  async getCampaign(id: string) {
+    return one<Campaign>(await this.db.from("campaigns").select("*").eq("id", id).maybeSingle());
+  }
+
+  async insertCampaign(c: NewCampaign) {
+    return must<Campaign>(await this.db.from("campaigns").insert(c).select().single());
+  }
+
+  async updateCampaignIf(id: string, from: Campaign["status"][], patch: Partial<Pick<Campaign, "status" | "sent_at">>) {
+    return one<Campaign>(await this.db.from("campaigns").update(patch).eq("id", id).in("status", from).select().maybeSingle());
   }
 
   async getWhatsAppSettings() {

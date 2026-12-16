@@ -24,6 +24,7 @@ export function catcherConfig(): CatcherConfig {
   // Failures Meta reports later arrive as delivery receipts (api/whatsapp).
   sender ??= new GatedSender(id && token && !isReadOnly() ? new CloudApiSender(id, token) : new DryRunSender(), store, {
     chetanPhone,
+    ownerPhones: [ownerCopyPhone()],
     onProblem: (m, problem) => reportSendProblem(store, catcherConfig(), m, problem),
   });
   const language = process.env.WHATSAPP_TEMPLATE_LANG || "en";
@@ -39,6 +40,14 @@ export function catcherConfig(): CatcherConfig {
     bookingUrl: bookingUrlFor,
     canAutomate: (lead) => canAutomate(store, lead),
   };
+}
+
+/**
+ * The owner's number that gets one copy of every campaign before the customers do
+ * (Bro chose +91 92504 17750 on 16 Dec 2026). WHATSAPP_OWNER_COPY_TO overrides it.
+ */
+export function ownerCopyPhone(): string {
+  return normalisePhone(process.env.WHATSAPP_OWNER_COPY_TO) ?? "+919250417750";
 }
 
 /** The buyer's personal Site Visit Booker link, or null when BOOKING_SECRET is not set. */

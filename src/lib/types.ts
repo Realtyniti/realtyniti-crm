@@ -56,6 +56,8 @@ export interface Lead extends Requirement {
    * live and for imports; on for new live enquiries. Manual replies ignore it.
    */
   wa_auto_allowed: boolean;
+  /** When the buyer said STOP (or tapped "Stop promotions"): no marketing campaign ever includes them. */
+  wa_marketing_opt_out_at?: string | null;
   /** The team member who works this lead (null: unassigned). Agents only see leads assigned to them. */
   assigned_to: string | null;
   created_at: string;
@@ -195,6 +197,10 @@ export interface WaMessage {
   automated: boolean;
   /** One-time id from the reply form, so a double click cannot send twice. */
   send_key: string | null;
+  /** The campaign an outgoing message belongs to, or the campaign a buyer's button tap answered. */
+  campaign_id?: string | null;
+  /** For a buyer's reply or button tap: Meta's id of the message it answered. */
+  context_wamid?: string | null;
   created_at: string;
   status_at: string | null;
 }
@@ -220,3 +226,37 @@ export const SAFE_WHATSAPP_SETTINGS: WhatsAppSettings = {
   test_numbers: [],
   updated_at: null,
 };
+
+export type CampaignStatus = "draft" | "owner_copy" | "sending" | "sent" | "cancelled";
+
+/** Who a campaign goes to, as chosen on the New campaign screen. Empty lists mean "any". */
+export interface CampaignAudience {
+  statuses?: LeadStatus[];
+  temperatures?: Temperature[];
+  sources?: LeadSource[];
+  /** Part of the lead's area (micro_market), e.g. "Noida Extension". */
+  area?: string | null;
+  brand?: string | null;
+}
+
+/** One marketing send: a Meta picture template to a fixed list of leads, after one copy to the owner. */
+export interface Campaign {
+  id: string;
+  name: string;
+  template_name: string;
+  template_language: string;
+  parameter_format: "named" | "positional";
+  param_names: string[];
+  body: string;
+  buttons: string[];
+  header_image_url: string | null;
+  audience: CampaignAudience;
+  lead_ids: string[];
+  status: CampaignStatus;
+  owner_phone: string;
+  created_by: string | null;
+  created_at: string;
+  sent_at: string | null;
+}
+
+export type NewCampaign = Omit<Campaign, "id" | "created_at" | "sent_at" | "status">;

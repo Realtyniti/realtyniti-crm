@@ -48,6 +48,11 @@ export class GatedSender implements WhatsAppSender {
     private opts: {
       chetanPhone: string | null;
       /**
+       * Other numbers of the owner's (e.g. the campaign copy number). Like chetanPhone they pass test
+       * mode, but still only when sending is on, and they are never linked to a lead.
+       */
+      ownerPhones?: string[];
+      /**
        * Called once per message to a buyer that may not have arrived: Meta refused it (failed) or
        * there was no clear answer (uncertain). Production wires this to flag the lead for Chetan
        * and alert him. A send whose outcome could not be written at all is reported by the sweep.
@@ -65,7 +70,7 @@ export class GatedSender implements WhatsAppSender {
   }
 
   sendTemplate(to: string, t: MetaTemplateRef, ctx?: SendContext) {
-    const body = `[template ${t.name}] ${t.params.join(" | ")}`.trim();
+    const body = t.preview?.trim() || `[template ${t.name}] ${t.params.join(" | ")}`.trim();
     return this.send(to, { kind: "template", body, template: t.name }, ctx, () => this.inner.sendTemplate(to, t, ctx));
   }
 
@@ -83,7 +88,7 @@ export class GatedSender implements WhatsAppSender {
     deliver: () => Promise<SendResult>,
   ): Promise<SendResult> {
     const automated = ctx?.automated ?? true;
-    const isAlert = !!this.opts.chetanPhone && to === this.opts.chetanPhone;
+    const isAlert = (!!this.opts.chetanPhone && to === this.opts.chetanPhone) || !!this.opts.ownerPhones?.includes(to);
     const sendKey = ctx?.sendKey ?? null;
     if (!sendKey) throw new Error("Every WhatsApp message needs a send key (its stable identity), so it can never be sent twice.");
 
@@ -101,6 +106,8 @@ export class GatedSender implements WhatsAppSender {
       template_name: content.template ?? null,
       actor: isAlert ? ("system" as const) : (ctx?.actor ?? (automated ? "bot" : "chetan")),
       automated,
+      // Only written when set, so this code also runs against a database without the column yet.
+      ...(ctx?.campaignId ? { campaign_id: ctx.campaignId } : {}),
     };
 
     if (reason) {

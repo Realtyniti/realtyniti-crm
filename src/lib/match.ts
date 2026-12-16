@@ -1,4 +1,5 @@
 import { formatBudget, formatDate } from "./format";
+import { customerName } from "./templates";
 import { freshness, type Freshness } from "./projects";
 import type { Project, Requirement } from "./types";
 
@@ -116,7 +117,7 @@ export function matchProjects(r: Requirement, projects: Project[], now = new Dat
 
 /** Draft WhatsApp shortlist for the client. Held for Chetan to review; every price carries its confirmation date. */
 export function shortlistMessage(name: string | null, matches: Match[]): string {
-  const lines = [`Hi ${name?.split(" ")[0] ?? "there"}, based on what you shared, here are a few projects worth a look:`];
+  const lines = [`Hi ${customerName(name) ?? "there"}, based on what you shared, here are a few projects worth a look:`];
   matches.slice(0, 5).forEach((m, i) => {
     const p = m.project;
     const price = formatBudget(p.price_min_inr, p.price_max_inr);

@@ -1,4 +1,5 @@
 import { sendApproved, type CatcherConfig } from "./catcher";
+import { customerName } from "./templates";
 import { nextFollowUpDate } from "./intake-sop";
 import type { Store } from "./store/types";
 import type { Lead } from "./types";
@@ -87,7 +88,7 @@ export async function runFollowUpClock(store: Store, cfg: CatcherConfig, now = n
     } else if (cfg.followupTemplate) {
       const r = await cfg.sender.sendTemplate(
         lead.phone,
-        { ...cfg.followupTemplate, params: [lead.name?.split(" ")[0] ?? "there", lead.brand] },
+        { ...cfg.followupTemplate, params: [customerName(lead.name) ?? "there", lead.brand] },
         { leadId: lead.id, automated: true, actor: "bot", sendKey: `${trigger}:template` },
       );
       if (r.duplicate) {

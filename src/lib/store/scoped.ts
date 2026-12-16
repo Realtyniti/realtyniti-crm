@@ -18,6 +18,11 @@ const FORBIDDEN = [
   "upsertSpend",
   "insertProject",
   "updateProject",
+  "listCampaigns",
+  "getCampaign",
+  "insertCampaign",
+  "updateCampaignIf",
+  "listCampaignMessages",
 ] as const satisfies readonly (keyof Store)[];
 
 /**
