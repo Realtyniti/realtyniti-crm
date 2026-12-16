@@ -40,7 +40,7 @@ export async function POST(req: Request) {
       const input = metaLeadToInput(lead, page.brand);
       let result;
       try {
-        result = await captureLead(store, input);
+        result = await captureLead(store, { ...input, live_enquiry: true });
       } catch (e) {
         if (!(e instanceof LeadError)) throw e;
         // No usable phone (a typo, or Meta's test tool): a retry can't fix it, so accept it and

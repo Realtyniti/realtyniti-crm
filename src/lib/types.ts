@@ -105,6 +105,13 @@ export interface LeadInput extends Partial<Requirement> {
   message?: string | null;
   raw?: unknown;
   received_at?: string;
+  /**
+   * A live enquiry (a WhatsApp message, a Facebook/Instagram lead form, the website form or chat).
+   * A NEW lead from one starts with automatic WhatsApp allowed, so the bot can greet them at any hour
+   * (Bro's decision, 17 Dec 2026). Imports, backfills and leads typed in by the team start not allowed.
+   * The global "Allow automatic messages" switch still decides whether anything is sent at all.
+   */
+  live_enquiry?: boolean;
 }
 
 export interface VisitSlot {

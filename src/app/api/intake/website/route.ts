@@ -26,7 +26,7 @@ export async function POST(req: Request) {
 
   try {
     const store = getStore();
-    const result = await captureLead(store, websiteFormToLead(parsed.data));
+    const result = await captureLead(store, { ...websiteFormToLead(parsed.data), live_enquiry: true });
     if (result.created) {
       await greetNewLead(store, catcherConfig(), result.lead);
       after(() => notifyNewLead(getAuthStore(), result.lead));

@@ -94,16 +94,27 @@ describe("1. automatic WhatsApp needs Chetan's explicit permission", () => {
     }
   });
 
-  it("with every switch on, a new WhatsApp enquiry gets no bot reply until Chetan allows it", async () => {
+  it("a NEW live enquiry starts allowed, so the bot answers straight away (Bro, 17 Dec 2026)", async () => {
     await allOn();
     const lead = await handleInbound(store, cfg, inbound("wamid.a", "Hi, 2BHK in Noida?"));
-    expect(lead.wa_auto_allowed).toBe(false);
-    expect(toBuyer()).toHaveLength(0);
-    expect(toChetan()).toHaveLength(1);
-
-    await setAutoWhatsApp(store, lead.id, true);
-    await handleInbound(store, cfg, inbound("wamid.b", "Hello?"));
+    expect(lead.wa_auto_allowed).toBe(true);
     expect(toBuyer().length).toBeGreaterThan(0);
+  });
+
+  it("switching a lead off on its page stops the bot for that lead", async () => {
+    await allOn();
+    const lead = await handleInbound(store, cfg, inbound("wamid.a", "Hi"));
+    await setAutoWhatsApp(store, lead.id, false);
+    const before = toBuyer().length;
+    await handleInbound(store, cfg, inbound("wamid.b", "Hello?"));
+    expect(toBuyer()).toHaveLength(before);
+    expect(toChetan().length).toBeGreaterThan(0);
+  });
+
+  it("with the automatic-messages switch off, a new live enquiry gets no bot reply", async () => {
+    await store.updateWhatsAppSettings({ outbound_enabled: true, automation_enabled: false, test_mode: false });
+    await handleInbound(store, cfg, inbound("wamid.a", "Hi"));
+    expect(toBuyer()).toHaveLength(0);
   });
 
   it("a new Meta form lead is not greeted automatically", async () => {

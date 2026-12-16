@@ -89,9 +89,9 @@ export async function captureLead(store: Store, input: LeadInput, now = new Date
       brand: input.brand?.trim() || DEFAULT_BRAND,
       followups_unanswered: 0,
       last_followup_at: null,
-      // An enquiry is not consent to automatic WhatsApp. Every lead, from any source, starts not allowed;
-      // only Chetan's "Allow automatic messages" button on the customer page turns it on.
-      wa_auto_allowed: false,
+      // New live enquiries (see LeadInput.live_enquiry) start allowed, so the bot answers at any hour;
+      // imports, backfills and leads the team types in start not allowed. Switchable per lead.
+      wa_auto_allowed: input.live_enquiry === true,
     });
     created = true;
   } else {
