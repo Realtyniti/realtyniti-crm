@@ -6,7 +6,8 @@ import { handleInbound, handleReceipt } from "@/lib/catcher";
 import { catcherConfig } from "@/lib/catcher-config";
 import { verifyMetaSignature } from "@/lib/intake/meta";
 import { getStore } from "@/lib/store";
-import { inboundMessages, statusUpdates } from "@/lib/whatsapp";
+import { appMessages, inboundMessages, statusUpdates } from "@/lib/whatsapp";
+import { saveAppMessage } from "@/lib/app-history";
 
 /** Meta's one-time webhook verification handshake. */
 export function GET(req: Request) {
@@ -30,7 +31,8 @@ export async function POST(req: Request) {
   const body = JSON.parse(raw);
   const store = getStore();
   const cfg = catcherConfig();
-  for (const msg of inboundMessages(body)) {
+  const inbound = inboundMessages(body);
+  for (const msg of inbound) {
     try {
       const phone = normalisePhone(msg.from);
       const isNew = !!phone && !(await store.findLeadByPhone(phone));
@@ -50,5 +52,19 @@ export async function POST(req: Request) {
       console.error("whatsapp status failed", update.wamid, e);
     }
   }
+  // Old chats from the WhatsApp Business app, and messages Chetan sends from the app on his phone.
+  // Stored on the chat only: no lead is created and nothing is sent.
+  let failed = 0;
+  for (const m of appMessages(body)) {
+    try {
+      await saveAppMessage(store, m);
+    } catch (e) {
+      failed++;
+      console.error("whatsapp app message failed", m.id, e);
+    }
+  }
+  // Ask Meta to resend if some history could not be saved (saved ones are skipped by wamid).
+  // Never when the same body carried buyer messages, so a resend cannot trigger a second auto-reply.
+  if (failed && inbound.length === 0) return NextResponse.json({ error: `${failed} app messages not saved` }, { status: 500 });
   return NextResponse.json({ ok: true });
 }
