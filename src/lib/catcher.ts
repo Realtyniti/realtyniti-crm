@@ -335,6 +335,7 @@ export async function handleInbound(store: Store, cfg: CatcherConfig, msg: Inbou
       message: msg.text,
       external_id: msg.id,
       received_at: msg.timestamp,
+      live_enquiry: true,
     },
     now,
   );

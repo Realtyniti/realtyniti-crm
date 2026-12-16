@@ -69,6 +69,7 @@ export async function saveChatTurn(
         external_id: externalId,
         raw: { channel: "website_chat", sid },
         received_at: now.toISOString(),
+        live_enquiry: true,
       },
       now,
     );

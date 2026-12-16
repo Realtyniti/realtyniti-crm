@@ -209,7 +209,7 @@ describe("saving to the CRM", () => {
     expect(leads).toHaveLength(1);
     expect(news).toEqual([r.leadId]);
     const lead = leads[0];
-    expect(lead).toMatchObject({ name: "Ravi", phone: "+919876543210", first_source: "website", brand: "Tathya Homes", purpose: "investment", wa_auto_allowed: false });
+    expect(lead).toMatchObject({ name: "Ravi", phone: "+919876543210", first_source: "website", brand: "Tathya Homes", purpose: "investment", wa_auto_allowed: true });
     const events = await store.listEvents(lead.id);
     expect(events.find((e) => e.body.startsWith("Website chat"))?.body).toContain("Visitor: Ravi");
     expect(events.some((e) => e.kind === "message_in" && e.body === "As an investment")).toBe(true);
