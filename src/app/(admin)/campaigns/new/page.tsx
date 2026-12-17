@@ -15,7 +15,8 @@ export const dynamic = "force-dynamic";
 const STATUS_HINT: Record<string, string> = { APPROVED: "approved", NOT_CHECKED: "approval not checked", PENDING: "in review", REJECTED: "rejected", PAUSED: "paused", DISABLED: "disabled" };
 
 function sendable(t: TemplateOption) {
-  return (t.status === "APPROVED" || t.status === "NOT_CHECKED") && usableVars(t);
+  // "In review" can be picked so a campaign can be prepared and scheduled before Meta approves it.
+  return (t.status === "APPROVED" || t.status === "PENDING" || t.status === "NOT_CHECKED") && usableVars(t);
 }
 
 export default async function NewCampaignPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

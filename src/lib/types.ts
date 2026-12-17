@@ -264,6 +264,8 @@ export interface Campaign {
   created_by: string | null;
   created_at: string;
   sent_at: string | null;
+  /** When set, the hourly job sends the campaign by itself from this time on (owner copy first, then customers). */
+  scheduled_at: string | null;
 }
 
-export type NewCampaign = Omit<Campaign, "id" | "created_at" | "sent_at" | "status">;
+export type NewCampaign = Omit<Campaign, "id" | "created_at" | "sent_at" | "status" | "scheduled_at">;
