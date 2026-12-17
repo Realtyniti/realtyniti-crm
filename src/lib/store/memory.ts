@@ -305,7 +305,7 @@ export class MemoryStore implements Store {
     return row;
   }
 
-  async updateCampaignIf(id: string, from: Campaign["status"][], patch: Partial<Pick<Campaign, "status" | "sent_at" | "scheduled_at">>) {
+  async updateCampaignIf(id: string, from: Campaign["status"][], patch: Partial<Pick<Campaign, "status" | "sent_at" | "scheduled_at" | "lead_ids">>) {
     const c = this.campaigns.get(id);
     if (!c || !from.includes(c.status)) return null;
     const next = { ...c, ...patch };

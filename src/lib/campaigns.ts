@@ -153,7 +153,7 @@ export async function loadTemplateOptions(): Promise<{ templates: TemplateOption
 }
 
 /** What a template's variables become for one lead. */
-export function leadVars(lead: Pick<Lead, "name" | "micro_market"> | null, fallbackName = "there"): Record<string, string> {
+export function leadVars(lead: Pick<Lead, "name" | "micro_market"> | null, fallbackName = "Sir/Madam"): Record<string, string> {
   return { name: customerName(lead?.name) ?? fallbackName, area: lead?.micro_market?.trim() || "your preferred area" };
 }
 
@@ -440,6 +440,10 @@ export async function runScheduledCampaigns(
       continue;
     }
     try {
+      // Leads who came in after the campaign was saved and match its filters are added (17 Dec:
+      // Bro asked that the Christmas greeting also reach new enquiries). Opt-outs stay out.
+      const fresh = pickRecipients(await store.listLeads(), c.audience).leads.map((l) => l.id).filter((id) => !c.lead_ids.includes(id));
+      if (fresh.length) await store.updateCampaignIf(c.id, ["draft", "owner_copy", "sending"], { lead_ids: [...c.lead_ids, ...fresh] });
       if (c.status === "draft") {
         const r = await sendOwnerCopy(store, sender, c.id, null);
         if (r.status !== "sent" && r.status !== "dry_run") {
