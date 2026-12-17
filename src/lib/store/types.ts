@@ -94,7 +94,7 @@ export interface Store {
   getCampaign(id: string): Promise<Campaign | null>;
   insertCampaign(c: NewCampaign): Promise<Campaign>;
   /** Changes a campaign only if its status is still one of `from` (compare-and-set); null when it had moved on. */
-  updateCampaignIf(id: string, from: Campaign["status"][], patch: Partial<Pick<Campaign, "status" | "sent_at" | "scheduled_at">>): Promise<Campaign | null>;
+  updateCampaignIf(id: string, from: Campaign["status"][], patch: Partial<Pick<Campaign, "status" | "sent_at" | "scheduled_at" | "lead_ids">>): Promise<Campaign | null>;
 
   getWhatsAppSettings(): Promise<WhatsAppSettings>;
   updateWhatsAppSettings(patch: Partial<Omit<WhatsAppSettings, "updated_at">>): Promise<WhatsAppSettings>;

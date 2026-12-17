@@ -297,6 +297,14 @@ describe("scheduled campaigns", () => {
     expect(meta.sent).toHaveLength(0);
   });
 
+  it("also reaches leads who arrived after it was saved, once each", async () => {
+    await scheduled();
+    await captureLead(store, { source: "meta", phone: C, name: "F" });
+    await runScheduledCampaigns(store, sender, { now: new Date("2026-12-25T05:05:00Z"), loadTemplates: approved() });
+    expect(meta.sent.map((m) => m.to)).toEqual([OWNER, A, B, C]);
+    expect(meta.sent[3].t?.params).toEqual(["Sir/Madam"]);
+  });
+
   it("skips anyone who said STOP", async () => {
     const lead = (await store.listLeads()).find((l) => l.phone === B)!;
     await scheduled();
@@ -313,5 +321,9 @@ describe("customers are addressed with Ji", () => {
     expect(customerName("Sharmaji")).toBe("Sharmaji");
     expect(customerName("  ")).toBeNull();
     expect(customerName(null)).toBeNull();
+    for (const odd of ["F", "b j singh", "L Haldia v TV Hnjii", "jai mata di", "Om Namo Bhagwate Vasudevay", "nikhil7060", "mdsufyanalam888", "prince_jatav_"]) expect(customerName(odd)).toBeNull();
+    expect(customerName("akshay")).toBe("Akshay Ji");
+    expect(customerName("राजेन्द्र कुमार")).toBe("राजेन्द्र Ji");
+    expect(customerName("𝓜𝓪𝓷𝓪𝓷 Pruthi")).toBe("Manan Ji");
   });
 });

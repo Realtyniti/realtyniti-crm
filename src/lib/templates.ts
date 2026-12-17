@@ -147,9 +147,33 @@ export class TemplateError extends Error {}
  * ("there") is used without "Ji". A name that already ends in "ji" is left as it is.
  */
 export function customerName(name: string | null | undefined): string | null {
-  const first = name?.trim().split(/\s+/)[0];
-  if (!first) return null;
+  // NFKC turns "fancy" letters (𝓜𝓪𝓷𝓪𝓷, Ｍａｎａｎ) into plain ones.
+  const full = name?.normalize("NFKC").trim().replace(/\s+/g, " ") ?? "";
+  if (!full || !looksLikeName(full)) return null;
+  const raw = full.split(" ")[0];
+  const first = raw.charAt(0).toUpperCase() + raw.slice(1);
   return /ji$/i.test(first) ? first : `${first} Ji`;
+}
+
+/** Greetings, slogans and placeholders people type into a form's name box. */
+const NOT_NAMES = new Set([
+  "jai mata di", "jai mata ji", "jai shree ram", "jai shri ram", "jai shree krishna", "jai shri krishna", "radhe radhe",
+  "har har mahadev", "om namah shivay", "ram ram", "hello", "hi", "test", "testing", "na", "n/a", "none", "abc", "xyz",
+  "user", "customer", "buyer", "sir", "madam", "mr", "mrs", "ms", "dr", "om", "jai", "shree", "shri",
+]);
+
+/**
+ * Whether a lead's name is fit to greet them with (17 Dec 2026: Facebook leads typed "F",
+ * "jai mata di", "nikhil7060"...). Letters only, a first name of at least 2 letters, and not a
+ * greeting or placeholder; otherwise the message uses the fallback ("there", or "Sir/Madam" in campaigns).
+ */
+export function looksLikeName(full: string): boolean {
+  const lower = full.toLowerCase();
+  if (NOT_NAMES.has(lower) || /[\d@_]/.test(full)) return false;
+  const first = full.split(" ")[0].replace(/\.$/, "");
+  if (NOT_NAMES.has(first.toLowerCase())) return false;
+  // Letters plus combining marks, so Hindi names (राजेन्द्र) count.
+  return /^\p{L}[\p{L}\p{M}]+$/u.test(first);
 }
 
 /** Problems that would stop a template being approved. */

@@ -271,7 +271,7 @@ export class SupabaseStore implements Store {
     return must<Campaign>(await this.db.from("campaigns").insert(c).select().single());
   }
 
-  async updateCampaignIf(id: string, from: Campaign["status"][], patch: Partial<Pick<Campaign, "status" | "sent_at" | "scheduled_at">>) {
+  async updateCampaignIf(id: string, from: Campaign["status"][], patch: Partial<Pick<Campaign, "status" | "sent_at" | "scheduled_at" | "lead_ids">>) {
     return one<Campaign>(await this.db.from("campaigns").update(patch).eq("id", id).in("status", from).select().maybeSingle());
   }
 
