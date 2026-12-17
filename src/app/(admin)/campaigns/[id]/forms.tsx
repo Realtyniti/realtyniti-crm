@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { cancelCampaignAction, sendCustomersAction, sendOwnerCopyAction } from "@/app/campaign-actions";
+import { cancelCampaignAction, scheduleCampaignAction, sendCustomersAction, sendOwnerCopyAction } from "@/app/campaign-actions";
 import type { ActionState } from "@/app/actions";
 import type { CampaignStatus } from "@/lib/types";
 
@@ -55,6 +55,42 @@ export function CampaignButtons(props: { id: string; status: CampaignStatus; own
           <Result state={cancel} />
         </form>
       )}
+    </div>
+  );
+}
+
+/** "Send at": the hourly job sends the campaign by itself, owner copy first, once Meta has approved it. */
+export function ScheduleForm(props: { id: string; scheduledLocal: string | null; scheduledLabel: string | null; disabled: boolean }) {
+  const [state, action, pending] = useActionState<ActionState, FormData>(scheduleCampaignAction, {});
+  return (
+    <div className="space-y-2 border-t border-line pt-4">
+      <h2 className="eyebrow">Or send it automatically</h2>
+      {props.scheduledLabel && (
+        <p className="text-sm">
+          Scheduled for <b>{props.scheduledLabel}</b> (India time). The CRM sends your copy, then the customers, in the hour after
+          that, and only if Meta has approved the template.
+        </p>
+      )}
+      <form action={action} className="flex flex-wrap items-end gap-2">
+        <input type="hidden" name="id" value={props.id} />
+        <label className="text-sm">
+          <span className="block text-muted">Send at (India time)</span>
+          <input type="datetime-local" name="at" defaultValue={props.scheduledLocal ?? ""} className="input" required />
+        </label>
+        <button className="btn" disabled={props.disabled || pending}>
+          {pending ? "Saving…" : props.scheduledLabel ? "Change time" : "Schedule"}
+        </button>
+      </form>
+      {props.scheduledLabel && (
+        <form action={action}>
+          <input type="hidden" name="id" value={props.id} />
+          <input type="hidden" name="clear" value="1" />
+          <button className="text-sm text-muted underline hover:text-hot" disabled={props.disabled || pending}>
+            Remove the schedule
+          </button>
+        </form>
+      )}
+      <Result state={state} />
     </div>
   );
 }

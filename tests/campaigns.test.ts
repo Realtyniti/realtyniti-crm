@@ -7,6 +7,8 @@ import {
   fallbackTemplates,
   parseMetaTemplates,
   pickRecipients,
+  runScheduledCampaigns,
+  istLocalToIso,
   sendOwnerCopy,
   sendToCustomers,
   templateFor,
@@ -123,7 +125,7 @@ describe("campaign flow", () => {
   });
 
   it("refuses templates Meta hasn't approved or with blanks it can't fill", async () => {
-    await expect(createCampaign(store, { name: "x", template: { ...tpl(), status: "PENDING" }, audience: {}, ownerPhone: OWNER, createdBy: null })).rejects.toThrow(/approved/);
+    await expect(createCampaign(store, { name: "x", template: { ...tpl(), status: "REJECTED" }, audience: {}, ownerPhone: OWNER, createdBy: null })).rejects.toThrow(/approved/);
     await expect(createCampaign(store, { name: "x", template: { ...tpl(), paramNames: ["date"] }, audience: {}, ownerPhone: OWNER, createdBy: null })).rejects.toThrow(/blanks/);
   });
 
@@ -238,6 +240,69 @@ describe("campaign flow", () => {
     expect(s.failed).toBe(3);
     expect(s.stoppedEarly).toMatch(/refused 3/);
     expect((await store.getLead(leads[0].id))!.needs_chetan).toBe(false);
+  });
+});
+
+describe("scheduled campaigns", () => {
+  let store: MemoryStore;
+  let meta: FakeMeta;
+  let sender: GatedSender;
+  const approved = (status = "APPROVED") => async () => ({ templates: [{ ...tpl("rn_christmas_2026"), status }], live: true, error: null });
+  const at = new Date("2026-12-25T04:30:00Z");
+
+  beforeEach(async () => {
+    store = new MemoryStore();
+    meta = new FakeMeta();
+    sender = new GatedSender(meta, store, { chetanPhone: CHETAN, ownerPhones: [OWNER], onProblem: async () => {} });
+    for (const [phone, name] of [[A, "Ravi Kumar"], [B, "Sita"]] as const) await captureLead(store, { source: "meta", phone, name });
+    await store.updateWhatsAppSettings({ outbound_enabled: true, test_mode: false });
+  });
+
+  const scheduled = async (status = "PENDING") => {
+    const c = await createCampaign(store, { name: "Christmas", template: { ...tpl("rn_christmas_2026"), status }, audience: {}, ownerPhone: OWNER, createdBy: null });
+    await store.updateCampaignIf(c.id, ["draft"], { scheduled_at: at.toISOString() });
+    return c;
+  };
+
+  it("reads the India-time field as the right moment", () => {
+    expect(istLocalToIso("2026-12-25T10:00")).toBe("2026-12-25T04:30:00.000Z");
+    expect(istLocalToIso("25/12/2026")).toBeNull();
+  });
+
+  it("can be prepared while Meta is still reviewing, and waits for its time", async () => {
+    await scheduled();
+    expect(await runScheduledCampaigns(store, sender, { now: new Date("2026-12-25T04:05:00Z"), loadTemplates: approved() })).toEqual([]);
+    expect(meta.sent).toHaveLength(0);
+  });
+
+  it("holds while the template is not approved, then sends owner copy first and everyone once", async () => {
+    const c = await scheduled();
+    const held = await runScheduledCampaigns(store, sender, { now: new Date("2026-12-25T05:05:00Z"), loadTemplates: approved("PENDING") });
+    expect(held[0]).toMatchObject({ outcome: "held" });
+    expect(meta.sent).toHaveLength(0);
+
+    const ran = await runScheduledCampaigns(store, sender, { now: new Date("2026-12-25T06:05:00Z"), loadTemplates: approved() });
+    expect(ran[0]).toMatchObject({ outcome: "sent", summary: { sent: 2 } });
+    expect(meta.sent.map((m) => m.to)).toEqual([OWNER, A, B]);
+    expect((await store.getCampaign(c.id))?.status).toBe("sent");
+
+    expect(await runScheduledCampaigns(store, sender, { now: new Date("2026-12-25T07:05:00Z"), loadTemplates: approved() })).toEqual([]);
+    expect(meta.sent).toHaveLength(3);
+  });
+
+  it("never sends unattended when Meta can't be asked", async () => {
+    await scheduled();
+    const r = await runScheduledCampaigns(store, sender, { now: new Date("2026-12-25T05:05:00Z"), loadTemplates: async () => ({ templates: [], live: false, error: "no network" }) });
+    expect(r[0]).toMatchObject({ outcome: "held", reason: "no network" });
+    expect(meta.sent).toHaveLength(0);
+  });
+
+  it("skips anyone who said STOP", async () => {
+    const lead = (await store.listLeads()).find((l) => l.phone === B)!;
+    await scheduled();
+    await store.updateLead(lead.id, { wa_marketing_opt_out_at: new Date().toISOString() });
+    await runScheduledCampaigns(store, sender, { now: new Date("2026-12-25T05:05:00Z"), loadTemplates: approved() });
+    expect(meta.sent.map((m) => m.to)).toEqual([OWNER, A]);
   });
 });
 

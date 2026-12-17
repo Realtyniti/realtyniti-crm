@@ -300,12 +300,12 @@ export class MemoryStore implements Store {
   }
 
   async insertCampaign(c: NewCampaign) {
-    const row: Campaign = { ...c, id: randomUUID(), status: "draft", created_at: new Date().toISOString(), sent_at: null };
+    const row: Campaign = { ...c, id: randomUUID(), status: "draft", created_at: new Date().toISOString(), sent_at: null, scheduled_at: null };
     this.campaigns.set(row.id, row);
     return row;
   }
 
-  async updateCampaignIf(id: string, from: Campaign["status"][], patch: Partial<Pick<Campaign, "status" | "sent_at">>) {
+  async updateCampaignIf(id: string, from: Campaign["status"][], patch: Partial<Pick<Campaign, "status" | "sent_at" | "scheduled_at">>) {
     const c = this.campaigns.get(id);
     if (!c || !from.includes(c.status)) return null;
     const next = { ...c, ...patch };

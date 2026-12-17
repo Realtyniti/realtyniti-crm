@@ -8,7 +8,12 @@ import { formatPhone } from "@/lib/lead-display";
 import { isReadOnly } from "@/lib/read-only";
 import { STATUS_LABEL } from "@/components/badges";
 import { CAMPAIGN_STATUS, WhatsAppBubble } from "../bubble";
-import { CampaignButtons } from "./forms";
+import { CampaignButtons, ScheduleForm } from "./forms";
+
+/** An ISO time as India-time "YYYY-MM-DDTHH:mm" for a datetime-local field. */
+function istLocal(iso: string): string {
+  return new Date(new Date(iso).getTime() + 330 * 60_000).toISOString().slice(0, 16);
+}
 
 export const dynamic = "force-dynamic";
 // Sending to up to 250 customers one by one takes a while; the action stops itself before this.
@@ -93,6 +98,14 @@ export default async function CampaignPage({ params }: { params: Promise<{ id: s
             customers={c.lead_ids.length}
             disabled={isReadOnly() || !settings.outbound_enabled}
           />
+          {(c.status === "draft" || c.status === "owner_copy") && (
+            <ScheduleForm
+              id={c.id}
+              scheduledLocal={c.scheduled_at ? istLocal(c.scheduled_at) : null}
+              scheduledLabel={c.scheduled_at ? formatDateTime(c.scheduled_at) : null}
+              disabled={isReadOnly()}
+            />
+          )}
         </section>
       </div>
 

@@ -205,7 +205,9 @@ export async function createCampaign(
   input: { name: string; template: TemplateOption; audience: CampaignAudience; ownerPhone: string; createdBy: string | null },
 ): Promise<Campaign> {
   const t = input.template;
-  if (t.status !== "APPROVED" && t.status !== "NOT_CHECKED") throw new CampaignError(`Meta hasn't approved "${t.name}" yet (${t.status.toLowerCase()}).`);
+  // "In review" is allowed so a campaign can be prepared and scheduled ahead: the scheduler only sends
+  // once Meta shows it approved, and Meta itself refuses an unapproved template on a manual send.
+  if (!["APPROVED", "PENDING", "NOT_CHECKED"].includes(t.status)) throw new CampaignError(`Meta hasn't approved "${t.name}" (${t.status.toLowerCase()}).`);
   if (!usableVars(t)) throw new CampaignError(`"${t.name}" has blanks the CRM can't fill (${t.paramNames.join(", ")}).`);
   if (t.hasImageHeader && !t.headerImage) throw new CampaignError(`"${t.name}" needs a picture, and the CRM has none for it.`);
   const { leads } = pickRecipients(await store.listLeads(), input.audience);
@@ -389,4 +391,75 @@ export function classifyTap(text: string): TapKind {
   if (/^(not now|thank you|thanks|next weekend|i'm coming|i am coming|no thanks)$/.test(t)) return "quiet";
   if (/^(yes, go ahead|yes go ahead)$/.test(t)) return "continue";
   return "callback";
+}
+
+/* ---------- Scheduled campaigns ---------- */
+
+export interface ScheduledRun {
+  campaignId: string;
+  name: string;
+  /** sent: went to the customers (see summary). held: not sent this hour, see reason. */
+  outcome: "sent" | "held";
+  reason: string | null;
+  summary: SendSummary | null;
+}
+
+/**
+ * Sends the campaigns whose time has come, from the hourly job, so a campaign can go out with
+ * nobody at a computer. A campaign is only sent when Meta shows its template APPROVED right now
+ * (a "not checked" template is never sent unattended). Owner copy first, then the customers, with
+ * the same fixed send keys as the buttons, so a run that stops halfway continues next hour and
+ * nobody gets it twice.
+ */
+export async function runScheduledCampaigns(
+  store: Store,
+  sender: WhatsAppSender,
+  opts: { now?: Date; loadTemplates?: typeof loadTemplateOptions; budgetMs?: number } = {},
+): Promise<ScheduledRun[]> {
+  const now = opts.now ?? new Date();
+  const due = (await store.listCampaigns()).filter(
+    (c) => c.scheduled_at && new Date(c.scheduled_at).getTime() <= now.getTime() && ["draft", "owner_copy", "sending"].includes(c.status),
+  );
+  if (!due.length) return [];
+  const settings = await store.getWhatsAppSettings();
+  const { templates, live, error } = await (opts.loadTemplates ?? loadTemplateOptions)();
+  const out: ScheduledRun[] = [];
+  for (const c of due) {
+    const held = (reason: string) => out.push({ campaignId: c.id, name: c.name, outcome: "held", reason, summary: null });
+    if (!settings.outbound_enabled) {
+      held("WhatsApp sending is switched off.");
+      continue;
+    }
+    if (!live) {
+      held(error ?? "Couldn't ask Meta whether the template is approved.");
+      continue;
+    }
+    const t = templates.find((x) => x.name === c.template_name && x.language === c.template_language);
+    if (t?.status !== "APPROVED") {
+      held(`Meta hasn't approved "${c.template_name}" (${(t?.status ?? "not found").toLowerCase()}).`);
+      continue;
+    }
+    try {
+      if (c.status === "draft") {
+        const r = await sendOwnerCopy(store, sender, c.id, null);
+        if (r.status !== "sent" && r.status !== "dry_run") {
+          held(`Owner copy not sent: ${r.error ?? r.status}`);
+          continue;
+        }
+      }
+      const summary = await sendToCustomers(store, sender, c.id, { budgetMs: opts.budgetMs ?? 200_000 });
+      out.push({ campaignId: c.id, name: c.name, outcome: "sent", reason: summary.stoppedEarly, summary });
+    } catch (e) {
+      if (!(e instanceof CampaignError)) throw e;
+      held(e.message);
+    }
+  }
+  return out;
+}
+
+/** "2026-12-25T10:00" typed in India time (a datetime-local field) as an ISO time, or null. */
+export function istLocalToIso(value: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
+  const d = new Date(`${value}:00+05:30`);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }

@@ -6,7 +6,7 @@ import { actor, PermissionError } from "@/lib/auth/session";
 import { getStoreFor } from "@/lib/store";
 import { isReadOnly, ReadOnlyError } from "@/lib/read-only";
 import { catcherConfig, ownerCopyPhone } from "@/lib/catcher-config";
-import { CampaignError, createCampaign, loadTemplateOptions, sendOwnerCopy, sendToCustomers } from "@/lib/campaigns";
+import { CampaignError, createCampaign, istLocalToIso, loadTemplateOptions, sendOwnerCopy, sendToCustomers } from "@/lib/campaigns";
 import { audienceFromForm } from "@/lib/campaign-form";
 import type { ActionState } from "@/app/actions";
 
@@ -85,5 +85,22 @@ export async function cancelCampaignAction(_: ActionState, fd: FormData): Promis
     revalidatePath(`/campaigns/${id}`);
     revalidatePath("/campaigns");
     return { ok: "Cancelled. Nothing more will be sent." };
+  });
+}
+
+/** Sets (or clears) the time the CRM sends the campaign by itself. */
+export async function scheduleCampaignAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return guarded(async () => {
+    const me = await actor("campaigns");
+    const id = String(fd.get("id") ?? "");
+    const clear = fd.get("clear") === "1";
+    const at = clear ? null : istLocalToIso(String(fd.get("at") ?? ""));
+    if (!clear && !at) throw new CampaignError("Pick a date and time.");
+    if (at && new Date(at).getTime() < Date.now() - 60_000) throw new CampaignError("That time has already passed.");
+    const c = await getStoreFor(me).updateCampaignIf(id, ["draft", "owner_copy"], { scheduled_at: at });
+    if (!c) throw new CampaignError("Only a campaign that hasn't gone to customers can be scheduled.");
+    revalidatePath(`/campaigns/${id}`);
+    revalidatePath("/campaigns");
+    return { ok: at ? "Scheduled. The CRM sends it by itself within the hour after that time, once Meta has approved the template." : "Schedule removed." };
   });
 }
